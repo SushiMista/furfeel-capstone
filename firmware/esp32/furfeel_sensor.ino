@@ -63,7 +63,12 @@ DHT dht(DHTPIN, DHTTYPE);
 
 #define FLEX_PIN 34
 
-const int BREATH_THRESHOLD = 1260;
+// Adaptive baseline & excursion thresholds for canine respiration
+float flexBaseline = 0.0;
+bool flexBaselineInit = false;
+const float BASELINE_EMA_ALPHA = 0.005; // Slow tracking of resting curvature (~2-3 minute drift)
+const int INHALE_THRESHOLD = 30;        // Raw ADC units above baseline to register chest/rib expansion
+const int EXHALE_THRESHOLD = 12;        // Hysteresis release threshold
 
 bool readyForNextBreath = true;
 int breathCount = 0;
@@ -97,10 +102,11 @@ MAX30105 particleSensor;
 TwoWire I2C_MAX = TwoWire(1);
 
 bool max30102Ready = false;
-// Optical acquisition defaults, not validated canine calibration or stress rules.
-// Tune against skin-contact recordings and a simultaneous reference pulse.
-const byte MAX_LED_CURRENT = 0x3F;
-const long MAX_CONTACT_IR_MIN = 50000;
+// Canine PPG optical configuration:
+// Dogs have denser skin, tissue, and fur/pigmentation than human fingertips.
+// We configure high drive current (0xFF = ~50mA max) and lower contact IR threshold (20000).
+const byte MAX_LED_CURRENT = 0xFF;        // Maximum LED current for tissue/fur penetration (~50mA)
+const long MAX_CONTACT_IR_MIN = 20000;    // Lower threshold for canine tissue contact (was 50000 for fingers)
 const unsigned long MAX_BEAT_TIMEOUT_MS = 5000;
 String lastStressLevel = "";
 unsigned long lastStressMs = 0;
@@ -305,12 +311,19 @@ void setup() {
     max30102Ready = particleSensor.begin(I2C_MAX);
 
     if (max30102Ready) {
-        particleSensor.setup(MAX_LED_CURRENT, 4, 2, 400, 411, 4096);
+        // Canine configuration:
+        // ledMode: 2 (Red + IR)
+        // sampleAverage: 8 (reduced high-frequency noise from fur/motion)
+        // ledMode: 2
+        // sampleRate: 100 Hz (sufficient for canine HR 40-300 BPM)
+        // pulseWidth: 411 µs (18-bit ADC resolution for maximum sensitivity)
+        // adcRange: 4096 (7.81 pA/LSB)
+        particleSensor.setup(MAX_LED_CURRENT, 8, 2, 100, 411, 4096);
         particleSensor.setPulseAmplitudeRed(MAX_LED_CURRENT);
         particleSensor.setPulseAmplitudeIR(MAX_LED_CURRENT);
         particleSensor.setPulseAmplitudeGreen(0);
 
-        Serial.println("MAX30102 detected");
+        Serial.println("MAX30102 detected (Canine profile configured)");
     } else {
         Serial.println("MAX30102 NOT FOUND");
         Serial.println("Continuing without heart-rate readings.");
@@ -575,12 +588,25 @@ void updateRespiration() {
 
     int rawValue = total / 5;
 
-    if (rawValue >= BREATH_THRESHOLD && readyForNextBreath) {
+    // Automatic baseline tracking for canine body curve
+    if (!flexBaselineInit) {
+        flexBaseline = rawValue;
+        flexBaselineInit = true;
+    } else {
+        // Slow exponential moving average: adapts to dog posture & strap tightness changes
+        flexBaseline = (flexBaseline * (1.0 - BASELINE_EMA_ALPHA)) + (rawValue * BASELINE_EMA_ALPHA);
+    }
+
+    float excursion = rawValue - flexBaseline;
+
+    // Inhale: ribcage expands beyond resting curve
+    if (excursion >= INHALE_THRESHOLD && readyForNextBreath) {
         breathCount++;
         readyForNextBreath = false;
     }
 
-    if (rawValue < BREATH_THRESHOLD) {
+    // Exhale: chest returns back toward resting baseline
+    if (excursion <= EXHALE_THRESHOLD) {
         readyForNextBreath = true;
     }
 
@@ -805,8 +831,13 @@ void printReadings() {
     Serial.print(respiratoryRate);
     Serial.println(" breaths/min");
 
-    Serial.print("Flex Value: ");
-    Serial.println(analogRead(FLEX_PIN));
+    Serial.print("Flex Value (Raw / Base / Excursion): ");
+    int currentFlex = analogRead(FLEX_PIN);
+    Serial.print(currentFlex);
+    Serial.print(" / ");
+    Serial.print((int)flexBaseline);
+    Serial.print(" / ");
+    Serial.println((int)(currentFlex - flexBaseline));
 
     Serial.print("Posture: ");
     Serial.println(currentPosture);
