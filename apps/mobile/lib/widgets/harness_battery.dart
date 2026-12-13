@@ -1,10 +1,5 @@
 import 'package:flutter/material.dart';
 import '../models/models.dart';
-<<<<<<< HEAD
-import '../util/battery.dart';
-
-/// Battery of the wearable harness, independent of canine stress classification.
-=======
 import '../theme/furfeel_tokens.dart';
 import '../util/battery.dart';
 import 'curved_status_header.dart';
@@ -14,7 +9,6 @@ import 'curved_status_header.dart';
 /// A translucent pill matching `StressPill(onDark: true)`, for use over photos
 /// and the status hero. Low and offline ride on icons to fit the card's top row;
 /// the spoken label and tooltip keep the full wording.
->>>>>>> 20e52663b2b04379741610740390fdb8af7f9fb9
 class HarnessBattery extends StatelessWidget {
   const HarnessBattery({super.key, this.device, this.reading});
   final Device? device;
@@ -31,12 +25,6 @@ class HarnessBattery extends StatelessWidget {
     final offline = device?.status == 'offline';
     final label =
         'Harness battery: ${available ? '${percent!}%${low ? ' · Low' : ''}' : 'Unavailable'}${offline ? ' · Offline' : ''}';
-<<<<<<< HEAD
-    final color = available
-        ? batteryColorFor(context, percent!)
-        : Theme.of(context).colorScheme.onSurfaceVariant;
-=======
->>>>>>> 20e52663b2b04379741610740390fdb8af7f9fb9
     final reportedAt = fromReading ? reading?.capturedAt : null;
     return Tooltip(
       message: available
@@ -45,28 +33,6 @@ class HarnessBattery extends StatelessWidget {
       child: Semantics(
         label: label,
         excludeSemantics: true,
-<<<<<<< HEAD
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              available ? batteryIconFor(percent!) : Icons.battery_unknown,
-              color: color,
-              size: 18,
-            ),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                label,
-                style: TextStyle(
-                  color: color,
-                  fontSize: 12,
-                  fontWeight: low ? FontWeight.w700 : FontWeight.w500,
-                ),
-              ),
-            ),
-          ],
-=======
         child: GlassPill(
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -91,7 +57,6 @@ class HarnessBattery extends StatelessWidget {
               ],
             ],
           ),
->>>>>>> 20e52663b2b04379741610740390fdb8af7f9fb9
         ),
       ),
     );

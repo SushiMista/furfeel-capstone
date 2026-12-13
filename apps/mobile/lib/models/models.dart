@@ -239,25 +239,6 @@ class CareGuidance {
       );
 }
 
-<<<<<<< HEAD
-/// One message in a media-submission conversation (media_messages): the owner
-/// and the clinic replying back and forth under a submitted photo/video.
-class MediaMessage {
-  const MediaMessage({
-    required this.id,
-    required this.mediaSubmissionId,
-    required this.authorUserId,
-    required this.body,
-    required this.createdAt,
-    this.authorName,
-    this.authorAvatarPath,
-  });
-
-  final String id;
-  final String mediaSubmissionId;
-  final String authorUserId;
-  final String body;
-=======
 /// One message in a dog's conversation with the clinic (dog_messages,
 /// ADR-026). Text, media and an attached alert are each optional, but a message
 /// always has at least one. Supplementary only: NEVER a classifier input.
@@ -281,7 +262,6 @@ class DogMessage {
 
   final String id;
   final String dogId;
->>>>>>> 20e52663b2b04379741610740390fdb8af7f9fb9
   final DateTime createdAt;
   final String? authorUserId;
   final String? authorName;

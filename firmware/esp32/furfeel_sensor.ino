@@ -951,9 +951,14 @@ void updateBatteryAndDisplay() {
         display.print("--%");
     }
 
-    // Row 7: Status
+    // Row 7: MAX30102 contact
     display.setCursor(0, 48);
-    display.print("Status:");
+    display.print("MAX:");
+    display.print(!max30102Ready ? "NOT FOUND" : !fingerDetected ? "CHECK CONTACT" :
+                  beatAvg > 0 ? "PULSE DETECTED" : "WAITING FOR PULSE");
+    // Row 8: Stress status
+    display.setCursor(0, 56);
+    display.print("Stress:");
     if (WiFi.status() != WL_CONNECTED) display.print("OFFLINE");
     else if (lastStressLevel.length() == 0) display.print("PENDING");
     else if (millis() - lastStressMs > 30000) display.print("STALE");

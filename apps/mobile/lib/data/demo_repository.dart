@@ -86,7 +86,11 @@ class DemoRepository implements FurFeelRepository {
         heartRateBpm: hr,
         respiratoryRateBpm: rr,
         motionActivity: double.parse(activity.toStringAsFixed(3)),
-        posture: activity > 0.4 ? 'moving' : (activity < 0.12 ? 'lying' : 'standing'),
+        posture: activity >= 0.6
+            ? 'running'
+            : activity > 0.4
+                ? 'walking'
+                : (activity < 0.12 ? 'lying' : 'standing'),
         ambientTemperatureC: double.parse(ambient.toStringAsFixed(1)),
         humidityPercent: double.parse((60 + rng.nextDouble() * 15).toStringAsFixed(1)),
         batteryPercent: 96 - (i ~/ 120),
@@ -411,11 +415,6 @@ class DemoRepository implements FurFeelRepository {
   @override
   Future<List<DogMessage>> fetchDogMessages(String dogId) async => const [];
   @override
-<<<<<<< HEAD
-  Future<void> deleteMediaMessage(String messageId) async =>
-      throw const FurFeelDataException('Demo mode is read-only.');
-  @override
-=======
   Future<void> sendDogMessage({
     required String dogId,
     String? body,
@@ -439,7 +438,6 @@ class DemoRepository implements FurFeelRepository {
   Unsubscribe subscribeToDogMessages(String dogId, void Function() onChange) =>
       () async {};
   @override
->>>>>>> 20e52663b2b04379741610740390fdb8af7f9fb9
   Future<List<MediaSubmission>> fetchMediaSubmissions(String dogId, {int limit = 50}) async =>
       List.of(_media);
   // ---- Consent: the gate protects real monitoring data; the demo is synthetic. ----

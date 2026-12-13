@@ -114,16 +114,6 @@ abstract class FurFeelRepository {
   /// Everything the multi-dog Home card needs for one dog, in one call.
   Future<DogOverview> fetchDogOverview(Dog dog);
 
-<<<<<<< HEAD
-  // ---- Media conversation (docs/04 module 5: threaded follow-up) ----
-  Future<List<MediaMessage>> fetchMediaMessages(String mediaSubmissionId);
-  Future<MediaMessage> sendMediaMessage(String mediaSubmissionId, String body);
-
-  /// Full CRUD on the owner's own messages only — RLS rejects anyone else's
-  /// (media_messages_update_author / _delete_author, author_user_id = auth.uid()).
-  Future<MediaMessage> updateMediaMessage(String messageId, String body);
-  Future<void> deleteMediaMessage(String messageId);
-=======
   // ---- Vet conversation, one per dog (ADR-026). Supplementary only. ----
   Future<List<DogMessageThread>> fetchDogMessageThreads();
   Future<List<DogMessage>> fetchDogMessages(String dogId);
@@ -145,7 +135,6 @@ abstract class FurFeelRepository {
 
   /// Signed-in user, to tell own messages from the clinic's.
   String? get currentUserId;
->>>>>>> 20e52663b2b04379741610740390fdb8af7f9fb9
 
   // ---- Data-collection consent (docs/12) ----
   Future<bool> hasAcceptedConsent(String policyVersion);
@@ -620,52 +609,6 @@ class SupabaseFurFeelRepository implements FurFeelRepository {
     );
   }
 
-<<<<<<< HEAD
-  static const _mediaMessageColumns =
-      'id, media_submission_id, author_user_id, body, created_at, author:users(name, avatar_path)';
-
-  @override
-  Future<List<MediaMessage>> fetchMediaMessages(String mediaSubmissionId) async {
-    final rows = await _client
-        .from('media_messages')
-        .select(_mediaMessageColumns)
-        .eq('media_submission_id', mediaSubmissionId)
-        .order('created_at', ascending: true);
-    return rows.map(MediaMessage.fromMap).toList();
-  }
-
-  @override
-  Future<MediaMessage> sendMediaMessage(String mediaSubmissionId, String body) async {
-    final row = await _client
-        .from('media_messages')
-        .insert({
-          'media_submission_id': mediaSubmissionId,
-          'author_user_id': _requiredUserId,
-          'body': body.trim(),
-        })
-        .select(_mediaMessageColumns)
-        .single();
-    return MediaMessage.fromMap(row);
-  }
-
-  @override
-  Future<MediaMessage> updateMediaMessage(String messageId, String body) async {
-    final row = await _client
-        .from('media_messages')
-        .update({'body': body.trim()})
-        .eq('id', messageId)
-        .select(_mediaMessageColumns)
-        .single();
-    return MediaMessage.fromMap(row);
-  }
-
-  @override
-  Future<void> deleteMediaMessage(String messageId) async {
-    await _client.from('media_messages').delete().eq('id', messageId);
-  }
-
-=======
->>>>>>> 20e52663b2b04379741610740390fdb8af7f9fb9
   @override
   Future<bool> hasAcceptedConsent(String policyVersion) async {
     final rows = await _client
@@ -819,53 +762,6 @@ class SupabaseFurFeelRepository implements FurFeelRepository {
   }
 
   @override
-<<<<<<< HEAD
-  Future<MediaSubmission> submitObservation({
-    required String dogId,
-    required Uint8List bytes,
-    required String fileExtension,
-    required String mediaType,
-    String? note,
-  }) async {
-    final userId = _client.auth.currentUser?.id;
-    if (userId == null) throw const FurFeelDataException('You need to be signed in.');
-    final path = 'dogs/$dogId/obs-${DateTime.now().toUtc().millisecondsSinceEpoch}.$fileExtension';
-    await _upload('media', path, bytes);
-    final row = await _client
-        .from('media_submissions')
-        .insert({
-          'dog_id': dogId,
-          'submitted_by_user_id': userId,
-          'storage_path': path,
-          'media_type': mediaType,
-          'note': (note == null || note.trim().isEmpty) ? null : note.trim(),
-        })
-        .select(_mediaColumns)
-        .single();
-    final submission = MediaSubmission.fromMap(row);
-    AuditService.logEvent(
-      action: 'media.submit',
-      targetResource: 'media_submissions',
-      targetId: submission.id,
-      details: {'dog_id': dogId, 'media_type': mediaType, 'note': note},
-    );
-    return submission;
-  }
-
-  @override
-  Future<void> deleteMediaSubmission(MediaSubmission submission) async {
-    // The row is the source of truth for what the owner sees — delete it
-    // first. The storage object is best-effort cleanup after: if it fails,
-    // a leftover blob isn't worth surfacing a failed delete to the owner.
-    await _client.from('media_submissions').delete().eq('id', submission.id);
-    try {
-      await _client.storage.from('media').remove([submission.storagePath]);
-    } catch (_) {}
-  }
-
-  @override
-=======
->>>>>>> 20e52663b2b04379741610740390fdb8af7f9fb9
   Future<void> registerPushToken(String platform, String token) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) return;

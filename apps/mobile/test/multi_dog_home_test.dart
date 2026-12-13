@@ -3,10 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:furfeel_mobile/data/settings_controller.dart';
 import 'package:furfeel_mobile/models/models.dart';
 import 'package:furfeel_mobile/screens/home/multi_dog_home.dart';
-<<<<<<< HEAD
-=======
 import 'package:furfeel_mobile/theme/furfeel_tokens.dart';
->>>>>>> 20e52663b2b04379741610740390fdb8af7f9fb9
 
 import 'fakes.dart';
 
@@ -70,10 +67,6 @@ void main() {
     expect(find.text('Calm'), findsWidgets); // stress pill
     // Harness battery is visible without opening each dog; wellness stays in detail.
     expect(find.text('82'), findsNothing);
-<<<<<<< HEAD
-    expect(find.text('Harness battery: 12% · Low'), findsNWidgets(2));
-    expect(find.byIcon(Icons.battery_alert), findsNWidgets(2));
-=======
     expect(find.text('12%'), findsNWidgets(2));
     expect(find.byIcon(Icons.battery_alert), findsNWidgets(2));
   });
@@ -105,7 +98,6 @@ void main() {
     expect(find.text('Moderate'), findsNWidgets(2));
     expect(find.byIcon(Icons.wifi_off), findsNWidgets(2));
     expect(tester.takeException(), isNull);
->>>>>>> 20e52663b2b04379741610740390fdb8af7f9fb9
   });
 
   testWidgets('a card opens the full dog detail', (tester) async {

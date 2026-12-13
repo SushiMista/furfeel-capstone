@@ -470,8 +470,6 @@ class _RootShellState extends State<RootShell> {
         dog: dog,
         alerts: _alerts,
         onAcknowledge: _acknowledgeAlert,
-<<<<<<< HEAD
-=======
         onMessageVet: (alert) => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => DogChatPage(
@@ -482,7 +480,6 @@ class _RootShellState extends State<RootShell> {
             ),
           ),
         ),
->>>>>>> 20e52663b2b04379741610740390fdb8af7f9fb9
         onRefresh: _refresh,
       ),
       2 => TrendsTab(
@@ -500,11 +497,7 @@ class _RootShellState extends State<RootShell> {
         onDogsChanged: _loadDogs,
         onSignOut: widget.onSignOut,
       ),
-<<<<<<< HEAD
-      // Chat picks its own dog (conversations are granted per dog), so it
-=======
       // Messages lists every dog (conversations are granted per dog), so it
->>>>>>> 20e52663b2b04379741610740390fdb8af7f9fb9
       // takes the whole list rather than the shell's selected dog.
       _ => ChatTab(repository: widget.repository, dogs: _dogs ?? const []),
     };

@@ -7,10 +7,6 @@ import 'package:furfeel_mobile/util/motion.dart';
 import 'package:furfeel_mobile/widgets/settings_group.dart';
 import 'package:furfeel_mobile/screens/settings/about_pages.dart';
 import 'package:furfeel_mobile/screens/settings/bug_report_page.dart';
-<<<<<<< HEAD
-import 'package:furfeel_mobile/widgets/wifi_provisioning_modal.dart';
-=======
->>>>>>> 20e52663b2b04379741610740390fdb8af7f9fb9
 
 /// Settings — categorized into clear sections.
 ///
@@ -276,26 +272,6 @@ class _SettingsPageState extends State<SettingsPage> {
           const SizedBox(height: FurFeelTokens.space5),
 
           // ────────────────────────────────────────────────────────────
-<<<<<<< HEAD
-          // HARNESS & HARDWARE
-          // ────────────────────────────────────────────────────────────
-          _Label('HARNESS & HARDWARE').entrance(context, index: 8),
-          const SizedBox(height: FurFeelTokens.space2),
-          SettingsGroup(
-            children: [
-              SettingsRow(
-                icon: Icons.wifi_tethering,
-                title: 'Connect Harness to Home Wi-Fi',
-                subtitle: 'Pair over Bluetooth to configure 2.4GHz Wi-Fi',
-                onTap: () => WifiProvisioningModal.show(context),
-              ),
-            ],
-          ).entrance(context, index: 9),
-          const SizedBox(height: FurFeelTokens.space5),
-
-          // ────────────────────────────────────────────────────────────
-=======
->>>>>>> 20e52663b2b04379741610740390fdb8af7f9fb9
           // ABOUT
           // ────────────────────────────────────────────────────────────
           _Label('ABOUT').entrance(context, index: 8),

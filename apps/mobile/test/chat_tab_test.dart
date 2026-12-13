@@ -3,10 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:furfeel_mobile/data/settings_controller.dart';
 import 'package:furfeel_mobile/models/models.dart';
 import 'package:furfeel_mobile/screens/home/chat_tab.dart';
-<<<<<<< HEAD
-=======
 import 'package:furfeel_mobile/widgets/alert_card.dart';
->>>>>>> 20e52663b2b04379741610740390fdb8af7f9fb9
 
 import 'fakes.dart';
 
@@ -60,12 +57,6 @@ void main() {
     await tester.pumpWidget(messages(repo, const [_biscuit, _mochi]));
     await tester.pumpAndSettle();
 
-<<<<<<< HEAD
-    // Straight to the conversation list — no one-row dog picker in the way.
-    expect(find.text('Messages'), findsNothing);
-    expect(find.text('Conversations'), findsOneWidget);
-    expect(find.text('He was pacing after the walk'), findsOneWidget);
-=======
     expect(find.text('Keep him somewhere quiet'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
     expect(find.text('Start a conversation'), findsOneWidget);
@@ -75,7 +66,6 @@ void main() {
       tester.getTopLeft(find.text('Mochi')).dy,
       lessThan(tester.getTopLeft(find.text('Biscuit')).dy),
     );
->>>>>>> 20e52663b2b04379741610740390fdb8af7f9fb9
   });
 
   testWidgets('a message-only conversation works with no photo or video',
@@ -102,47 +92,6 @@ void main() {
 
   testWidgets('own and clinic messages are told apart, and only yours are editable',
       (tester) async {
-<<<<<<< HEAD
-    final repo = FakeRepository(
-      dogs: const [_biscuit],
-      mediaSubmissions: [_submission(note: 'A photo from today')],
-    );
-    repo.vetNoteFeed = [
-      VetNoteFeedItem(
-        id: 'n1',
-        note: 'Keep the evening walks short this week.',
-        createdAt: DateTime.now(),
-        authorName: 'Dr. Alex Kim',
-      ),
-      VetNoteFeedItem(
-        id: 'n2',
-        note: 'An older note.',
-        createdAt: DateTime.now().subtract(const Duration(days: 3)),
-        authorName: 'Dr. Alex Kim',
-      ),
-    ];
-    await tester.pumpWidget(app(repo, const [_biscuit]));
-    await tester.pumpAndSettle();
-
-    expect(find.text('From your care team'), findsOneWidget);
-    expect(find.text('Keep the evening walks short this week.'), findsOneWidget);
-    expect(find.text('Dr. Alex Kim'), findsOneWidget);
-    // Only the newest is pinned; the rest are counted, not dumped inline.
-    expect(find.text('An older note.'), findsNothing);
-    expect(find.textContaining('1 earlier note'), findsOneWidget);
-  });
-
-  testWidgets('threads show whether the clinic has replied yet', (tester) async {
-    final repo = FakeRepository(
-      dogs: const [_biscuit],
-      mediaSubmissions: [
-        _submission(id: 'm1', note: 'Waiting on this one'),
-        _submission(
-          id: 'm2',
-          note: 'Already looked at',
-          reviewNote: 'Looks normal to me.',
-          reviewedAt: DateTime.now(),
-=======
     final repo = FakeRepository(dogs: const [_biscuit])
       ..dogMessages = [
         DogMessage(
@@ -151,7 +100,6 @@ void main() {
           authorUserId: 'user-1',
           body: 'Mine',
           createdAt: DateTime.now(),
->>>>>>> 20e52663b2b04379741610740390fdb8af7f9fb9
         ),
         DogMessage(
           id: 'm2',

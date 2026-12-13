@@ -3,11 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:furfeel_mobile/data/settings_controller.dart';
 import 'package:furfeel_mobile/models/models.dart';
 import 'package:furfeel_mobile/screens/home/root_shell.dart';
-<<<<<<< HEAD
-=======
 
 import 'package:furfeel_mobile/widgets/stress_calendar.dart';
->>>>>>> 20e52663b2b04379741610740390fdb8af7f9fb9
 
 import 'fakes.dart';
 
@@ -183,14 +180,6 @@ void main() {
 
       await tester.tap(navTab('Alerts'));
       await tester.pumpAndSettle();
-<<<<<<< HEAD
-      expect(find.text('Biscuit is showing high stress'), findsOneWidget);
-
-      await tester.tap(find.text('Acknowledge'));
-      await tester.pumpAndSettle();
-      expect(repo.acknowledgedIds, ['a1']);
-      expect(find.text('Acknowledge'), findsNothing);
-=======
       expect(find.text('Stress level is high'), findsOneWidget);
       expect(find.text('NEEDS ATTENTION'), findsOneWidget);
 
@@ -200,7 +189,6 @@ void main() {
       expect(find.text('Got it'), findsNothing);
       expect(find.text('All clear'), findsOneWidget);
       expect(find.text('EARLIER'), findsOneWidget);
->>>>>>> 20e52663b2b04379741610740390fdb8af7f9fb9
     },
   );
 
@@ -363,30 +351,11 @@ void main() {
     expect(find.textContaining('Home only'), findsOneWidget); // Mochi
   });
 
-<<<<<<< HEAD
-  testWidgets('trends tab shows the calm hero, chart, insights, and log link', (
-    tester,
-  ) async {
-    final today = DateTime.now();
-    DailyStressSummary summary(int daysAgo, int calm, int high) =>
-        DailyStressSummary(
-          day: DateTime(
-            today.year,
-            today.month,
-            today.day,
-          ).subtract(Duration(days: daysAgo)),
-          calm: calm,
-          mild: 0,
-          moderate: 0,
-          high: high,
-        );
-=======
   testWidgets('trends tab shows the month, its calendar and useful links', (
     tester,
   ) async {
     final today = DateTime.now();
     final monthDays = today.day;
->>>>>>> 20e52663b2b04379741610740390fdb8af7f9fb9
     final repo = FakeRepository(
       dogs: const [_dog],
       dailySummaries: [
@@ -406,24 +375,6 @@ void main() {
     await tester.tap(navTab('Trends'));
     await tester.pumpAndSettle();
 
-<<<<<<< HEAD
-    expect(find.text('Calm time this week'), findsOneWidget);
-    expect(find.text('90%'), findsOneWidget);
-    expect(find.textContaining('vs last week'), findsOneWidget);
-
-    // Insight cards + log link sit below the chart — scroll them into view.
-    await tester.scrollUntilVisible(
-      find.textContaining('not a diagnosis'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(
-      find.text('More calm time this week'),
-      findsOneWidget,
-    ); // insight card
-    expect(find.text('View detailed log'), findsOneWidget);
-    expect(find.textContaining('not a diagnosis'), findsOneWidget);
-=======
     expect(find.byType(StressCalendar), findsOneWidget);
     expect(find.text('Previous month'), findsNothing);
     expect(find.byTooltip('Previous month'), findsOneWidget);
@@ -433,8 +384,7 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('All readings'), findsOneWidget);
-    expect(find.text('Share a report'), findsOneWidget);
->>>>>>> 20e52663b2b04379741610740390fdb8af7f9fb9
+    expect(find.text('Share report'), findsOneWidget);
   });
 
   testWidgets(
@@ -447,18 +397,11 @@ void main() {
       await tester.tap(navTab('Trends'));
       await tester.pumpAndSettle();
 
-<<<<<<< HEAD
-=======
       expect(find.text('Getting to know Biscuit'), findsOneWidget);
->>>>>>> 20e52663b2b04379741610740390fdb8af7f9fb9
       expect(
         find.textContaining('Trends appear after a day or two'),
         findsOneWidget,
       );
-<<<<<<< HEAD
-      expect(find.text('Calm time this week'), findsNothing);
-=======
->>>>>>> 20e52663b2b04379741610740390fdb8af7f9fb9
     },
   );
 }

@@ -248,52 +248,6 @@ class FakeRepository implements FurFeelRepository {
       );
 
   @override
-<<<<<<< HEAD
-  Future<List<MediaMessage>> fetchMediaMessages(String mediaSubmissionId) async =>
-      mediaMessages
-          .where((m) => m.mediaSubmissionId == mediaSubmissionId)
-          .toList();
-
-  @override
-  Future<MediaMessage> sendMediaMessage(String mediaSubmissionId, String body) async {
-    sentMediaMessages.add((mediaSubmissionId, body));
-    final message = MediaMessage(
-      id: 'msg-${mediaMessages.length + 1}',
-      mediaSubmissionId: mediaSubmissionId,
-      authorUserId: 'user-1',
-      body: body,
-      createdAt: DateTime.now(),
-    );
-    mediaMessages = [...mediaMessages, message];
-    return message;
-  }
-
-  @override
-  Future<MediaMessage> updateMediaMessage(String messageId, String body) async {
-    final updated = mediaMessages.firstWhere((m) => m.id == messageId);
-    final edited = MediaMessage(
-      id: updated.id,
-      mediaSubmissionId: updated.mediaSubmissionId,
-      authorUserId: updated.authorUserId,
-      body: body,
-      createdAt: updated.createdAt,
-      authorName: updated.authorName,
-      authorAvatarPath: updated.authorAvatarPath,
-    );
-    mediaMessages = [
-      for (final m in mediaMessages) if (m.id == messageId) edited else m,
-    ];
-    return edited;
-  }
-
-  @override
-  Future<void> deleteMediaMessage(String messageId) async {
-    mediaMessages = mediaMessages.where((m) => m.id != messageId).toList();
-  }
-
-  @override
-=======
->>>>>>> 20e52663b2b04379741610740390fdb8af7f9fb9
   Future<bool> hasAcceptedConsent(String policyVersion) async {
     _maybeThrow();
     return consentAccepted;
