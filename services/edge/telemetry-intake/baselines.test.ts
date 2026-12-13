@@ -29,7 +29,6 @@ function row(overrides: Partial<DogBaselinesRow>): DogBaselinesRow {
     motion_elevated_min: null,
     motion_high_min: null,
     ambient_heat_c: null,
-    humidity_heat_pct: null,
     ...overrides,
   };
 }
@@ -154,10 +153,9 @@ Deno.test("resolveScoringRules: motion override also moves the posture-rule floo
   assertEqual(result.posture_moving_with_high_motion.motion_activity_min, 0.5);
 });
 
-Deno.test("resolveScoringRules: environmental amplifier ambient/humidity overrides", () => {
-  const result = resolveScoringRules(row({ ambient_heat_c: 30, humidity_heat_pct: 75 }));
+Deno.test("resolveScoringRules: environmental amplifier ambient override", () => {
+  const result = resolveScoringRules(row({ ambient_heat_c: 30 }));
   assertEqual(result.environmental_amplifier.ambient_temperature_c_above, 30);
-  assertEqual(result.environmental_amplifier.humidity_percent_above, 75);
   // Points/reason for the amplifier rule itself are untouched.
   assertEqual(result.environmental_amplifier.points, scoringGlobals.environmental_amplifier.points);
 });

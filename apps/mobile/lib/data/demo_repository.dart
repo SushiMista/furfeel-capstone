@@ -92,7 +92,6 @@ class DemoRepository implements FurFeelRepository {
                 ? 'walking'
                 : (activity < 0.12 ? 'lying' : 'standing'),
         ambientTemperatureC: double.parse(ambient.toStringAsFixed(1)),
-        humidityPercent: double.parse((60 + rng.nextDouble() * 15).toStringAsFixed(1)),
         batteryPercent: 96 - (i ~/ 120),
       );
       _readings.add(reading);

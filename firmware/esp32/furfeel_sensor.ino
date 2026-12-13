@@ -158,7 +158,6 @@ unsigned long lastDHT = 0;
 unsigned long lastRespiration = 0;
 
 float temperature = NAN;
-float humidity = NAN;
 
 //================ PROTOTYPES ==============
 
@@ -362,11 +361,10 @@ void loop() {
     handleWifiSetup();
     capturePostureWindow();
 
-    // Read temperature and humidity every 2 seconds
+    // Read ambient temperature every 2 seconds
     if (millis() - lastDHT >= 2000) {
         lastDHT = millis();
 
-        humidity = dht.readHumidity();
         temperature = dht.readTemperature();
     }
 
@@ -852,13 +850,6 @@ void printReadings() {
         Serial.println(" C");
     }
 
-    Serial.print("Humidity: ");
-    if (isnan(humidity)) Serial.println("Unavailable");
-    else {
-        Serial.print(humidity, 1);
-        Serial.println(" %");
-    }
-
     Serial.print("Heart Rate: ");
     if (beatAvg > 0) {
         Serial.print(beatAvg, 0);
@@ -1038,14 +1029,6 @@ void sendTelemetry() {
         );
     }
 
-    if (!isnan(humidity)) {
-        len += snprintf(
-            payload + len,
-            sizeof(payload) - len,
-            ",\"humidity_percent\":%.1f",
-            humidity
-        );
-    }
 
     if (len < 0 || len >= (int)sizeof(payload)) {
         Serial.println("Telemetry payload too large.");
