@@ -1,0 +1,37 @@
+{
+  "cv": {
+    "rule-v1": {
+      "accuracy": 0.397,
+      "macro_f1": 0.253,
+      "high_recall": 0.951,
+      "calm_false_alarm": 0.599,
+      "real_rows_called_calm": 0.499
+    },
+    "rf-v1": {
+      "accuracy": 0.723,
+      "macro_f1": 0.494,
+      "high_recall": 0.979,
+      "calm_false_alarm": 0.208,
+      "real_rows_called_calm": 0.948
+    }
+  },
+  "feature_importance": {
+    "hr_mean_last5_ratio": 0.259,
+    "ambient_temperature_c": 0.124,
+    "rr_mean_last5_ratio": 0.115,
+    "motion_activity": 0.103,
+    "humidity_percent": 0.09,
+    "hr_ratio": 0.083,
+    "heart_rate_bpm": 0.053,
+    "hr_sd_last5": 0.041,
+    "hr_slope_last5": 0.029,
+    "rr_ratio": 0.029,
+    "posture_trembling": 0.028,
+    "respiratory_rate_bpm": 0.016,
+    "posture_running": 0.011,
+    "posture_standing": 0.006,
+    "posture_lying": 0.006,
+    "posture_walking": 0.004,
+    "posture_sitting": 0.003
+  }
+}
