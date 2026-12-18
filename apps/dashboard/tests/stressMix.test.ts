@@ -21,3 +21,16 @@ describe("buildStressMixRows", () => {
     expect(rows[0].High).toBe(0);
   });
 });
+
+describe("periodMix", () => {
+  it("weights the window's split by readings, not by averaging daily percentages", async () => {
+    const { periodMix } = await import("../src/components/StressMixChart.tsx");
+    const mix = periodMix([
+      { day: "2026-07-10", calm: 90, mild: 10, moderate: 0, high: 0, avg_motion: null },
+      { day: "2026-07-11", calm: 0, mild: 0, moderate: 0, high: 10, avg_motion: null },
+    ]);
+    expect(mix.total).toBe(110);
+    expect(mix.Calm).toBe(82);
+    expect(mix.High).toBe(9);
+  });
+});

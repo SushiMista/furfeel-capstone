@@ -154,7 +154,8 @@ export function Admin() {
         fetchClinics(supabase),
         fetchAllDevices(supabase),
         fetchAllDogs(supabase),
-        fetchBugReports(supabase),
+        // Reports failing to load shouldn't take the whole admin page down.
+        fetchBugReports(supabase).catch(() => [] as BugReport[]),
       ]);
       setUsers(userRows);
       setClinics(clinicRows);

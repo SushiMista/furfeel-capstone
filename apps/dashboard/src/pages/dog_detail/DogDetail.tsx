@@ -20,6 +20,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient.ts";
+import { useStoredRange } from "../../lib/useStoredRange.ts";
 import {
   acknowledgeAlerts,
   fetchClassificationHistory,
@@ -69,7 +70,8 @@ import type {
 } from "../../../../../packages/shared/types/index.ts";
 
 import { formatPosture } from "../../lib/posture.ts";
-import { timeAgo } from "../../lib/time.ts";
+import { formatPhilippineTime, timeAgo } from "../../lib/time.ts";
+import { currentLevel, useNow } from "../../lib/freshness.ts";
 
 const HISTORY_LIMIT = 50;
 
@@ -140,11 +142,12 @@ export function DogDetail() {
   const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const [dog, setDog] = useState<Dog | null>(null);
+  const now = useNow();
   const [readings, setReadings] = useState<TelemetryReading[]>([]);
   const [classifications, setClassifications] = useState<StressClassification[]>([]);
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [mixSummary, setMixSummary] = useState<DailyStressSummaryRow[]>([]);
-  const [stressMixDays, setStressMixDays] = useState<number>(14);
+  const [stressMixDays, setStressMixDays] = useStoredRange("furfeel:dog-stress-range");
   const [notes, setNotes] = useState<VetNoteWithAuthor[]>([]);
   const [interventions, setInterventions] = useState<ClinicalIntervention[]>([]);
   const [owners, setOwners] = useState<User[]>([]);
@@ -311,8 +314,12 @@ export function DogDetail() {
     );
 
   const latest = classifications[classifications.length - 1] ?? null;
-  const level = latest?.stress_level;
   const latestReading = readings[readings.length - 1] ?? null;
+  // Only a recent level is the dog's current state (lib/freshness.ts); an old
+  // one is shown as history so nobody reads a months-old "calm" as live.
+  const lastAt = latestReading?.captured_at ?? latest?.created_at ?? null;
+  const level = currentLevel(latest, now) ?? undefined;
+  const stale = !level && Boolean(lastAt);
 
   return (
     <div className="flex flex-col gap-5 p-6 max-w-5xl mx-auto w-full">
@@ -334,13 +341,23 @@ export function DogDetail() {
             <DogPhoto dog={dog} className="h-14 w-14 rounded-xl" />
             <div className="min-w-0">
               <h1 className="m-0 text-xl font-bold">
-                {dog.name} {level ? LEVELS[level].phrase : "has no stress reading yet"}
+                {level
+                  ? `${dog.name} ${LEVELS[level].phrase}`
+                  : stale
+                    ? `No recent data from ${dog.name}`
+                    : `${dog.name} has no stress reading yet`}
               </h1>
+              {stale && (
+                <p className="m-0 text-sm font-medium text-ink">
+                  Last reading {timeAgo(lastAt!)} ({formatPhilippineTime(lastAt!)})
+                  {latest ? ` was ${latest.stress_level}` : ""}. The collar hasn&apos;t sent anything since.
+                </p>
+              )}
               <p className="m-0 text-xs text-ink-muted">
                 {[
                   dog.breed,
                   device && `Collar: ${collarName(device)}`,
-                  latestReading && timeAgo(latestReading.captured_at),
+                  level && lastAt && `Updated ${timeAgo(lastAt)}`,
                 ]
                   .filter(Boolean)
                   .join(" · ")}
@@ -615,7 +632,7 @@ export function DogDetail() {
                   </Select>
                 </CardHeader>
                 <CardContent>
-                  <StressMixChart summary={mixSummary} />
+                  <StressMixChart summary={mixSummary} days={stressMixDays} />
                 </CardContent>
               </Card>
 

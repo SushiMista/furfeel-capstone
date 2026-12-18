@@ -3,16 +3,16 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Activity,
+  ArrowRight,
   BellRing,
   Building2,
   Cpu,
   Dog as DogIcon,
-  HeartHandshake,
-  MapPin,
   Users as UsersIcon,
   WifiOff,
 } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient.ts";
+import { useStoredRange } from "../../lib/useStoredRange.ts";
 import {
   acknowledgeAlert,
   fetchAlertsQueue,
@@ -21,7 +21,6 @@ import {
   fetchClinicsReadOnly,
   fetchDevicesReadOnly,
   fetchDogs,
-  sortBoardRows,
   type ClinicBoardRow,
   type DailyStressSummaryRow,
 } from "../../lib/queries.ts";
@@ -30,11 +29,15 @@ import { useAuth } from "../../lib/useAuth.ts";
 import { useCurrentRole } from "../../lib/useCurrentRole.ts";
 import { useAccount } from "../../lib/userSettings.ts";
 import { useRealtimeInsert } from "../../lib/useRealtimeInsert.ts";
-import { StressLevelBadge } from "../../components/StressLevelBadge.tsx";
 import { StressMixChart } from "../../components/StressMixChart.tsx";
 import { UserRoleChart } from "../../components/UserRoleChart.tsx";
 import { ClinicFleetChart } from "../../components/ClinicFleetChart.tsx";
 import { AlertCard } from "../../components/AlertCard.tsx";
+import { AlertFeed } from "../../components/AlertFeed.tsx";
+import { NeedsAttentionList, attentionRows, attentionSummary } from "../../components/NeedsAttentionList.tsx";
+import { collarNotSending, useNow } from "../../lib/freshness.ts";
+import { cn } from "../../lib/cn.ts";
+import { timeAgo } from "../../lib/time.ts";
 import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/card.tsx";
 import { Select } from "../../components/ui/input.tsx";
 import { EmptyState } from "../../components/ui/empty-state.tsx";
@@ -79,6 +82,54 @@ export function Kpi({
   );
 }
 
+/** Panel header for the Overview's two work lists: title with a live count,
+ * a one-line summary, and the way through to the full page. */
+function PanelHeader({
+  title,
+  count,
+  tone,
+  subtitle,
+  linkTo,
+  linkLabel,
+}: {
+  title: string;
+  count: number;
+  tone: "attention" | "alert";
+  subtitle: string;
+  linkTo: string;
+  linkLabel: string;
+}) {
+  return (
+    <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
+      <div className="min-w-0">
+        <div className="flex items-center gap-2">
+          <CardTitle className="text-lg">{title}</CardTitle>
+          <span
+            className={cn(
+              "inline-flex min-w-6 items-center justify-center rounded-pill px-2 py-0.5 text-xs font-bold tabular-nums",
+              count === 0
+                ? "bg-calm-soft text-calm-fg"
+                : tone === "alert"
+                  ? "bg-high-soft text-high-fg"
+                  : "bg-moderate-soft text-moderate-fg",
+            )}
+          >
+            {count}
+          </span>
+        </div>
+        <p className="m-0 mt-1 text-xs text-ink-muted">{subtitle}</p>
+      </div>
+      <Link
+        to={linkTo}
+        className="group inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1.5 text-xs font-semibold text-brand transition-colors duration-fast hover:bg-brand-soft hover:text-brand-strong"
+      >
+        {linkLabel}
+        <ArrowRight size={13} aria-hidden="true" className="transition-transform duration-fast group-hover:translate-x-0.5" />
+      </Link>
+    </CardHeader>
+  );
+}
+
 function greetingWord(hour: number): string {
   if (hour >= 5 && hour < 12) return "Good morning";
   if (hour >= 12 && hour < 17) return "Good afternoon";
@@ -92,12 +143,13 @@ export function Overview() {
 
   const [rows, setRows] = useState<ClinicBoardRow[]>([]);
   const [alerts, setAlerts] = useState<Alert[]>([]);
+  const now = useNow();
   const [mix, setMix] = useState<DailyStressSummaryRow[]>([]);
   const [clinics, setClinics] = useState<Clinic[]>([]);
   const [devices, setDevices] = useState<Device[]>([]);
   const [dogs, setDogs] = useState<Dog[]>([]);
   const [users, setUsers] = useState<User[]>([]);
-  const [timeRange, setTimeRange] = useState<number>(14);
+  const [timeRange, setTimeRange] = useStoredRange("furfeel:overview-stress-range");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -136,25 +188,14 @@ export function Overview() {
   );
 
   const dogNames = useMemo(() => new Map(rows.map((r) => [r.dog.id, r.dog.name])), [rows]);
-  const needsAttention = rows.filter(
-    (r) => r.latestClassification && r.latestClassification.stress_level !== "calm",
-  );
-  const offlineDevices = rows.filter((r) => r.device?.status === "offline").length;
-  const admittedCount = rows.filter(
-    (r) =>
-      r.dog.admission_status &&
-      r.dog.admission_status !== "outpatient" &&
-      r.dog.admission_status !== "ready_for_discharge",
+  // Same rules as the board (lib/freshness.ts): only a recent reading counts as
+  // the dog's state, and an open alert always puts the dog on the list.
+  const openAlertsByDog = new Map<string, number>();
+  for (const a of alerts) openAlertsByDog.set(a.dog_id, (openAlertsByDog.get(a.dog_id) ?? 0) + 1);
+  const needsAttention = attentionRows(rows, openAlertsByDog, now);
+  const offlineDevices = rows.filter((r) =>
+    collarNotSending({ device: r.device, latestClassification: r.latestClassification }, now),
   ).length;
-
-  const calmToday = useMemo(() => {
-    const today = mix[mix.length - 1];
-    if (!today) return null;
-    const total = today.calm + today.mild + today.moderate + today.high;
-    if (total === 0) return null;
-    return Math.round((today.calm / total) * 100);
-  }, [mix]);
-
   if (roleLoading || loading)
     return (
       <div className="flex flex-col gap-4">
@@ -329,19 +370,10 @@ export function Overview() {
       </div>
 
       {/* Layer 1: Clinical KPI Cards */}
-      <div className="ff-enter-list grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+      <div className="ff-enter-list grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <Kpi label="Monitored" value={String(rows.length)} icon={<DogIcon size={18} strokeWidth={1.75} />} />
-        <Kpi label="Inpatients" value={String(admittedCount)} icon={<MapPin size={18} strokeWidth={1.75} />} tone="positive" />
-        {calmToday !== null && (
-          <Kpi
-            label="Calm Today"
-            value={`${calmToday}%`}
-            icon={<HeartHandshake size={18} strokeWidth={1.75} />}
-            tone="positive"
-          />
-        )}
         <Kpi
-          label="Attention"
+          label="Needs attention"
           value={String(needsAttention.length)}
           icon={<Activity size={18} strokeWidth={1.75} />}
           tone="attention"
@@ -355,7 +387,7 @@ export function Overview() {
           attention={alerts.length > 0}
         />
         <Kpi
-          label="Offline"
+          label="Not sending data"
           value={String(offlineDevices)}
           icon={<WifiOff size={18} strokeWidth={1.75} />}
           tone="attention"
@@ -384,64 +416,46 @@ export function Overview() {
           </Select>
         </CardHeader>
         <CardContent>
-          <StressMixChart summary={mix} />
+          <StressMixChart summary={mix} days={timeRange} />
         </CardContent>
       </Card>
 
       {/* Layer 3: Needs Attention & Latest Open Alerts */}
       <div className="ff-enter-list grid gap-5 lg:grid-cols-2">
         <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Needs Attention</CardTitle>
-          </CardHeader>
+          <PanelHeader
+            title="Needs Attention"
+            count={needsAttention.length}
+            tone="attention"
+            subtitle={attentionSummary(rows, openAlertsByDog, now) || "No current stress above calm and no open alerts"}
+            linkTo="/board"
+            linkLabel="Open board"
+          />
           <CardContent>
-            {needsAttention.length === 0 ? (
-              <EmptyState>Everyone&apos;s calm right now — great news 🐾</EmptyState>
-            ) : (
-              <ul className="m-0 flex list-none flex-col gap-2 p-0">
-                {sortBoardRows(needsAttention).map((r) => (
-                  <li
-                    key={r.dog.id}
-                    className="flex items-center justify-between rounded-md bg-surface-alt px-3 py-2"
-                  >
-                    <Link
-                      to={`/dogs/${r.dog.id}`}
-                      className="font-semibold text-ink hover:text-brand-strong"
-                    >
-                      {r.dog.name}
-                    </Link>
-                    {r.latestClassification && (
-                      <StressLevelBadge level={r.latestClassification.stress_level} />
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
+            <NeedsAttentionList rows={rows} openAlerts={openAlertsByDog} now={now} />
           </CardContent>
         </Card>
 
         <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Latest Open Alerts</CardTitle>
-          </CardHeader>
+          <PanelHeader
+            title="Latest Open Alerts"
+            count={alerts.length}
+            tone="alert"
+            subtitle={alerts.length > 0 ? `Newest ${timeAgo(alerts[0].created_at)}` : "Nothing waiting on you"}
+            linkTo="/alerts"
+            linkLabel="View all"
+          />
           <CardContent>
-            {alerts.length === 0 ? (
-              <EmptyState>No open alerts — everyone&apos;s doing great 🐾</EmptyState>
-            ) : (
-              alerts.slice(0, 5).map((a) => (
-                <AlertCard
-                  key={a.id}
-                  alert={a}
-                  dogName={dogNames.get(a.dog_id)}
-                  onAcknowledge={async (alert) => {
-                    const userId = session?.user.id;
-                    if (!userId) return;
-                    const updated = await acknowledgeAlert(supabase, alert.id, userId);
-                    if (updated) setAlerts((prev) => prev.filter((x) => x.id !== updated.id));
-                  }}
-                />
-              ))
-            )}
+            <AlertFeed
+              alerts={alerts}
+              dogNames={dogNames}
+              onAcknowledge={async (alert) => {
+                const userId = session?.user.id;
+                if (!userId) return;
+                const updated = await acknowledgeAlert(supabase, alert.id, userId);
+                if (updated) setAlerts((prev) => prev.filter((x) => x.id !== updated.id));
+              }}
+            />
           </CardContent>
         </Card>
       </div>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useMediaQuery } from "../lib/useMediaQuery.ts";
 import { NavLink, useLocation } from "react-router-dom";
 import {
   Activity,
@@ -19,6 +20,8 @@ import {
   Radio,
   UserCog,
   MessageSquare,
+  Menu,
+  X,
 } from "lucide-react";
 import { useAuth } from "../lib/useAuth.ts";
 import { useCurrentRole } from "../lib/useCurrentRole.ts";
@@ -94,9 +97,34 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isDogPage = location.pathname.startsWith("/dogs/");
   const toast = useToast();
 
-  const [isCollapsed, setIsCollapsed] = useState<boolean>(() => {
+  const [savedCollapsed, setIsCollapsed] = useState<boolean>(() => {
     return localStorage.getItem("furfeel:sidebar-collapsed") === "true";
   });
+  // Below lg the sidebar is a slide-in drawer, always shown full width; the
+  // saved icon-only preference only applies where there's room for a rail.
+  const isDesktop = useMediaQuery("(min-width: 1024px)");
+  const isCollapsed = savedCollapsed && isDesktop;
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  // Close the drawer whenever the route changes (a nav link was tapped).
+  useEffect(() => {
+    setMobileNavOpen(false);
+  }, [location.pathname]);
+
+  // Drawer open on a phone: Escape closes it and the page behind stops scrolling.
+  useEffect(() => {
+    if (!mobileNavOpen || isDesktop) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileNavOpen(false);
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [mobileNavOpen, isDesktop]);
 
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
     clinical: true,
@@ -191,23 +219,37 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <div className="flex min-h-screen bg-surface">
-      {/* Collapsible Sidebar */}
+    <div className="min-h-screen bg-surface">
+      {/* Phone / tablet backdrop behind the open drawer */}
+      {mobileNavOpen && !isDesktop && (
+        <button
+          type="button"
+          aria-label="Close menu"
+          onClick={() => setMobileNavOpen(false)}
+          className="print-hidden fixed inset-0 z-30 bg-ink/40 backdrop-blur-sm lg:hidden"
+        />
+      )}
+
+      {/* Sidebar: fixed rail from lg up, slide-in drawer below */}
       <aside
+        id="app-sidebar"
+        aria-label="Sidebar"
         className={cn(
-          "print-hidden fixed top-0 left-0 bottom-0 z-30 flex h-screen flex-col border-r border-hairline bg-surface px-3 py-4",
-          "transition-all duration-300 ease-in-out",
-          isCollapsed ? "w-16" : "w-64",
+          "print-hidden fixed bottom-0 left-0 top-0 z-40 flex h-[100dvh] flex-col border-r border-hairline bg-surface px-3 py-4",
+          "transition-[transform,width] duration-300 ease-in-out motion-reduce:transition-none",
+          "w-[min(18rem,85vw)] lg:translate-x-0",
+          isCollapsed ? "lg:w-16" : "lg:w-64",
+          mobileNavOpen ? "translate-x-0 shadow-card" : "-translate-x-full",
         )}
       >
-        {/* Floating Outer Edge Hanging Toggle Button */}
+        {/* Floating Outer Edge Hanging Toggle Button (desktop rail only) */}
         <button
           type="button"
           onClick={toggleCollapse}
           title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
           aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
           className={cn(
-            "absolute -right-3 top-5 z-40 flex h-6 w-6 items-center justify-center rounded-full border border-hairline bg-surface text-ink-muted shadow-md transition-all duration-fast",
+            "absolute -right-3 top-5 z-40 hidden h-6 w-6 items-center lg:flex justify-center rounded-full border border-hairline bg-surface text-ink-muted shadow-md transition-all duration-fast",
             "hover:bg-brand-soft hover:text-brand-strong hover:scale-110 hover:border-brand/40",
           )}
         >
@@ -233,6 +275,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                   Clinical &amp; Fleet Ops
                 </span>
               </div>
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen(false)}
+                aria-label="Close menu"
+                className="ml-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-surface-alt hover:text-ink lg:hidden"
+              >
+                <X size={20} />
+              </button>
             </div>
           )}
         </div>
@@ -338,16 +388,48 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      {/* Main Content Area */}
-      <main
+      <div
         className={cn(
-          "min-w-0 flex-1 transition-all duration-300 ease-in-out",
-          isCollapsed ? "ml-16" : "ml-64",
-          !isDogPage && "px-8 py-6",
+          "min-w-0 transition-[margin] duration-300 ease-in-out motion-reduce:transition-none",
+          isCollapsed ? "lg:ml-16" : "lg:ml-64",
         )}
       >
-        <div className={cn(!isDogPage && "mx-auto max-w-[1440px]")}>{children}</div>
-      </main>
+        {/* Top bar below lg: menu, brand, alerts */}
+        <header className="print-hidden sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-hairline bg-surface/95 px-2 backdrop-blur lg:hidden">
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(true)}
+            aria-label="Open menu"
+            aria-expanded={mobileNavOpen}
+            aria-controls="app-sidebar"
+            className="flex h-11 w-11 items-center justify-center rounded-md text-ink hover:bg-surface-alt"
+          >
+            <Menu size={22} />
+          </button>
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-brand-soft text-brand">
+              <PawPrint size={18} />
+            </span>
+            <span className="truncate text-base font-extrabold text-brand-ink">FurFeel</span>
+          </div>
+          <NavLink
+            to="/alerts"
+            aria-label={openAlertCount > 0 ? `Alerts, ${openAlertCount} open` : "Alerts"}
+            className="relative flex h-11 w-11 items-center justify-center rounded-md text-ink hover:bg-surface-alt"
+          >
+            <BellRing size={20} />
+            {openAlertCount > 0 && (
+              <span className="absolute right-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-high-fg px-1 text-[10px] font-bold tabular-nums text-surface">
+                {openAlertCount}
+              </span>
+            )}
+          </NavLink>
+        </header>
+
+        <main className={cn("min-w-0", !isDogPage && "px-4 py-4 sm:px-6 sm:py-5 lg:px-8 lg:py-6")}>
+          <div className={cn(!isDogPage && "mx-auto max-w-[1440px]")}>{children}</div>
+        </main>
+      </div>
 
       {/* Vet to Admin Help & Issue Modal */}
       <ReportIssueModal

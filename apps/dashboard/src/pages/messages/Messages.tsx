@@ -26,6 +26,7 @@ import { EmptyState } from "../../components/ui/empty-state.tsx";
 import { CardSkeleton } from "../../components/ui/skeleton.tsx";
 import { useToast } from "../../components/ui/toast.tsx";
 import { cn } from "../../lib/cn.ts";
+import { currentLevel } from "../../lib/freshness.ts";
 import { formatPhilippineTime, timeAgo } from "../../lib/time.ts";
 import type { Dog, StressLevel } from "../../../../../packages/shared/types/index.ts";
 
@@ -296,11 +297,11 @@ export function Messages() {
       .then((board) =>
         setLevels(
           new Map(
-            board.flatMap(({ dog, device, latestClassification }) =>
-              latestClassification && device?.status !== "offline"
-                ? [[dog.id, latestClassification.stress_level]]
-                : [],
-            ),
+            // Only a current level (lib/freshness.ts), never a months-old one.
+            board.flatMap(({ dog, latestClassification }) => {
+              const current = currentLevel(latestClassification);
+              return current ? [[dog.id, current] as const] : [];
+            }),
           ),
         ),
       )

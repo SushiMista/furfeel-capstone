@@ -42,7 +42,8 @@ export function ChartContainer({
         }
         {...props}
       >
-        <ResponsiveContainer width="100%" height={300}>
+        {/* Fill the height the caller gives the wrapper (h-64 etc.); a fixed 300px spilled the axis out of its card. */}
+        <ResponsiveContainer width="100%" height="100%">
           {children as React.ReactElement}
         </ResponsiveContainer>
       </div>

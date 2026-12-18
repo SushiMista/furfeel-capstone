@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
 import {
   AlertTriangle,
   Bug,
@@ -24,7 +24,35 @@ import type {
 } from "../../../../../packages/shared/types/index.ts";
 import { supabase } from "../../lib/supabaseClient.ts";
 import { recordAuditLog } from "../../lib/auditLogger.ts";
-import { updateBugReport, deleteBugReport } from "../../lib/bugReportQueries.ts";
+import { updateBugReport, deleteBugReport, isAttachmentPath } from "../../lib/bugReportQueries.ts";
+import { getMediaSignedUrl } from "../../lib/queries.ts";
+
+/** Screenshots sit in the private `media` bucket; open them with a signed URL. */
+function AttachmentPreview({ path }: { path: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    setUrl(null);
+    setFailed(false);
+    getMediaSignedUrl(supabase, path)
+      .then((u) => live && setUrl(u))
+      .catch(() => live && setFailed(true));
+    return () => {
+      live = false;
+    };
+  }, [path]);
+  if (failed) return <p className="m-0 text-xs text-ink-muted">Couldn&apos;t open the screenshot ({path}).</p>;
+  if (!url) return <p className="m-0 text-xs text-ink-muted">Loading screenshot…</p>;
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-hairline bg-surface p-3">
+      <img src={url} alt="Screenshot attached to the report" className="max-h-56 rounded border border-hairline bg-black/5 object-contain" />
+      <a href={url} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-brand hover:underline">
+        Open full size
+      </a>
+    </div>
+  );
+}
 import { Kpi } from "../overview/Overview.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../components/ui/card.tsx";
 import { Button } from "../../components/ui/button.tsx";
@@ -592,7 +620,9 @@ export function BugReportsTab({
                   <ShieldAlert size={13} />
                   Attached Diagnostics / Trace Log
                 </Label>
-                {selectedReport.stack_trace.startsWith("http") ? (
+                {isAttachmentPath(selectedReport.stack_trace) ? (
+                  <AttachmentPreview path={selectedReport.stack_trace} />
+                ) : /^(https?:|data:image\/)/.test(selectedReport.stack_trace) ? (
                   <div className="rounded-md border border-hairline bg-surface p-3 flex flex-col gap-2">
                     <img
                       src={selectedReport.stack_trace}

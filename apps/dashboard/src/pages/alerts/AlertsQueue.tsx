@@ -8,6 +8,7 @@ import { useAuth } from "../../lib/useAuth.ts";
 import { playAlertChime } from "../../lib/sound.ts";
 import { AlertCard } from "../../components/AlertCard.tsx";
 import { Button } from "../../components/ui/button.tsx";
+import { Dialog } from "../../components/ui/dialog.tsx";
 import { Card, CardContent } from "../../components/ui/card.tsx";
 import { EmptyState } from "../../components/ui/empty-state.tsx";
 import { CardSkeleton } from "../../components/ui/skeleton.tsx";
@@ -31,6 +32,7 @@ export function AlertsQueue() {
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
   const [loading, setLoading] = useState(true);
   const [acking, setAcking] = useState(false);
+  const [confirmAll, setConfirmAll] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const toggleSound = () => {
@@ -149,7 +151,16 @@ export function AlertsQueue() {
     setAlerts((prev) => prev.map((a) => byId.get(a.id) ?? a));
   };
 
+  // What "Acknowledge all" would clear, so the confirmation can name the urgent ones.
+  const openSummary = useMemo(() => {
+    const open = sorted.filter((a) => a.status === "open");
+    const critical = open.filter((a) => a.severity === "critical");
+    const criticalDogs = [...new Set(critical.map((a) => dogNames.get(a.dog_id) ?? "a dog"))];
+    return { total: open.length, critical: critical.length, criticalDogs };
+  }, [sorted, dogNames]);
+
   const acknowledgeAllOpen = async () => {
+    setConfirmAll(false);
     setAcking(true);
     try {
       await acknowledge(openIds);
@@ -178,6 +189,36 @@ export function AlertsQueue() {
 
   return (
     <div className="flex flex-col gap-4">
+      <Dialog
+        open={confirmAll}
+        onClose={() => setConfirmAll(false)}
+        title={`Acknowledge all ${openSummary.total} open alerts?`}
+        footer={
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button variant="outline" onClick={() => setConfirmAll(false)}>
+              Cancel
+            </Button>
+            <Button onClick={acknowledgeAllOpen} disabled={acking}>
+              <CheckCheck size={14} aria-hidden="true" />
+              Acknowledge {openSummary.total}
+            </Button>
+          </div>
+        }
+      >
+        <div className="flex flex-col gap-2 text-sm text-ink">
+          {openSummary.critical > 0 && (
+            <p className="m-0 rounded-md bg-high-soft px-3 py-2 font-semibold text-high-fg">
+              {openSummary.critical === 1
+                ? `1 of them is a high-stress alert (${openSummary.criticalDogs.join(", ")}).`
+                : `${openSummary.critical} of them are high-stress alerts (${openSummary.criticalDogs.join(", ")}).`}{" "}
+              Make sure someone has checked on {openSummary.criticalDogs.length === 1 ? "this dog" : "these dogs"} first.
+            </p>
+          )}
+          <p className="m-0 text-ink-muted">
+            Each alert will be marked as handled by you and move to History. This can&apos;t be undone.
+          </p>
+        </div>
+      </Dialog>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="m-0 text-2xl font-bold text-ink">Alerts Queue</h1>
 
@@ -198,7 +239,7 @@ export function AlertsQueue() {
               size="sm"
               variant="secondary"
               disabled={acking}
-              onClick={acknowledgeAllOpen}
+              onClick={() => setConfirmAll(true)}
               className="gap-1.5"
             >
               <CheckCheck size={14} />

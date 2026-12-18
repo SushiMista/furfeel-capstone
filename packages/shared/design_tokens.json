@@ -84,12 +84,12 @@
       },
       "mild": {
         "fg": "#956603",
-        "mid": "#BE8927",
+        "mid": "#E0A100",
         "bg": "#FBF3D6"
       },
       "moderate": {
         "fg": "#A85311",
-        "mid": "#D9773F",
+        "mid": "#F26A0F",
         "bg": "#FCEBD9"
       },
       "high": {

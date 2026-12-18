@@ -1,20 +1,21 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useState, type DragEvent, type FormEvent, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import {
   AlertTriangle,
   Bug,
+  Check,
   CheckCircle2,
   Clock,
   HelpCircle,
+  ImagePlus,
+  Inbox,
   LifeBuoy,
   MessageSquare,
-  Paperclip,
   Radio,
   RefreshCw,
   Send,
   ShieldAlert,
-  Sparkles,
-  UploadCloud,
+  Lightbulb,
   X,
 } from "lucide-react";
 import { supabase } from "../lib/supabaseClient.ts";
@@ -34,10 +35,11 @@ import type {
 } from "../../../../packages/shared/types/index.ts";
 import { Dialog } from "./ui/dialog.tsx";
 import { Button } from "./ui/button.tsx";
-import { Input, Label, Textarea } from "./ui/input.tsx";
+import { Input, Textarea } from "./ui/input.tsx";
 import { EmptyState } from "./ui/empty-state.tsx";
+import { friendlyError } from "../lib/errors.ts";
 import { cn } from "../lib/cn.ts";
-import { formatPhilippineTime } from "../lib/time.ts";
+import { formatPhilippineTime, timeAgo } from "../lib/time.ts";
 
 interface ReportIssueModalProps {
   open: boolean;
@@ -45,116 +47,61 @@ interface ReportIssueModalProps {
   onToast?: (type: "success" | "error" | "info", msg: string) => void;
 }
 
-const CATEGORIES: {
-  id: BugReportCategory;
-  label: string;
-  desc: string;
-  icon: typeof Bug;
-  color: string;
-}[] = [
-  {
-    id: "bug",
-    label: "Software / UI Bug",
-    desc: "Visual glitch, broken button, or page error",
-    icon: Bug,
-    color: "text-blue-600 bg-blue-50 border-blue-200",
-  },
-  {
-    id: "device_connection",
-    label: "Collar & BLE Link",
-    desc: "Bluetooth pairing, disconnection, or sync issues",
-    icon: Radio,
-    color: "text-amber-700 bg-amber-50 border-amber-200",
-  },
-  {
-    id: "telemetry_error",
-    label: "Telemetry & Sensor Data",
-    desc: "Missing readings, abnormal stress flags, or delays",
-    icon: AlertTriangle,
-    color: "text-indigo-600 bg-indigo-50 border-indigo-200",
-  },
-  {
-    id: "crash",
-    label: "System Crash / Freeze",
-    desc: "Screen froze, white-screen, or unhandled exception",
-    icon: ShieldAlert,
-    color: "text-rose-600 bg-rose-50 border-rose-200",
-  },
-  {
-    id: "other",
-    label: "Feedback / Request",
-    desc: "Feature idea, clinic workflow enhancement, or inquiry",
-    icon: Sparkles,
-    color: "text-purple-600 bg-purple-50 border-purple-200",
-  },
+const CATEGORIES: { id: BugReportCategory; label: string; desc: string; icon: typeof Bug }[] = [
+  { id: "bug", label: "Something's broken", desc: "A button, page or screen misbehaves", icon: Bug },
+  { id: "device_connection", label: "Collar connection", desc: "Pairing, dropouts or syncing", icon: Radio },
+  { id: "telemetry_error", label: "Readings look wrong", desc: "Missing, late or odd stress data", icon: AlertTriangle },
+  { id: "crash", label: "Crash or freeze", desc: "Blank screen or the app stops", icon: ShieldAlert },
+  { id: "other", label: "Idea or question", desc: "A request or workflow suggestion", icon: Lightbulb },
 ];
 
-const SEVERITIES: {
-  id: BugReportSeverity;
-  label: string;
-  desc: string;
-  badgeClass: string;
-}[] = [
-  {
-    id: "low",
-    label: "Low (Minor / Cosmetic)",
-    desc: "Typo or visual issue not blocking work",
-    badgeClass: "bg-slate-100 text-slate-700 border-slate-200",
-  },
-  {
-    id: "medium",
-    label: "Medium (Workaround Available)",
-    desc: "Feature impaired but clinical duties continue",
-    badgeClass: "bg-sky-100 text-sky-800 border-sky-200",
-  },
-  {
-    id: "high",
-    label: "High (Workflow Blocked)",
-    desc: "Cannot monitor patient or save clinical data",
-    badgeClass: "bg-amber-100 text-amber-900 border-amber-300 font-semibold",
-  },
-  {
-    id: "critical",
-    label: "Critical (Emergency / Crash)",
-    desc: "System outage, data loss, or continuous crash",
-    badgeClass: "bg-rose-100 text-rose-900 border-rose-400 font-bold",
-  },
+/** Severity reuses the stress ramp's tones (docs/19) so "urgent" reads the same everywhere. */
+const SEVERITIES: { id: BugReportSeverity; label: string; desc: string; dot: string }[] = [
+  { id: "low", label: "Low", desc: "Cosmetic. Nothing is blocked.", dot: "bg-ink-muted" },
+  { id: "medium", label: "Medium", desc: "Something's impaired, but there's a workaround.", dot: "bg-brand" },
+  { id: "high", label: "High", desc: "You can't monitor a patient or save clinical data.", dot: "bg-moderate-fg" },
+  { id: "critical", label: "Critical", desc: "Outage, data loss or repeated crashes.", dot: "bg-high-fg" },
 ];
 
-const STATUS_CONFIG: Record<
-  BugReportStatus,
-  { label: string; badgeClass: string; icon: typeof Clock }
-> = {
-  open: {
-    label: "Open Intake",
-    badgeClass: "bg-amber-100 text-amber-800 border-amber-300",
-    icon: Clock,
-  },
-  in_progress: {
-    label: "In Progress",
-    badgeClass: "bg-blue-100 text-blue-800 border-blue-300",
-    icon: RefreshCw,
-  },
-  resolved: {
-    label: "Resolved",
-    badgeClass: "bg-emerald-100 text-emerald-800 border-emerald-300",
-    icon: CheckCircle2,
-  },
-  dismissed: {
-    label: "Dismissed",
-    badgeClass: "bg-slate-100 text-slate-600 border-slate-200",
-    icon: HelpCircle,
-  },
+const STATUS_CONFIG: Record<BugReportStatus, { label: string; className: string; icon: typeof Clock }> = {
+  open: { label: "Open", className: "bg-mild-soft text-mild-fg", icon: Clock },
+  in_progress: { label: "In progress", className: "bg-brand-soft text-brand-strong", icon: RefreshCw },
+  resolved: { label: "Resolved", className: "bg-calm-soft text-calm-fg", icon: CheckCircle2 },
+  dismissed: { label: "Dismissed", className: "bg-surface-alt text-ink-muted", icon: HelpCircle },
 };
+
+const FORM_ID = "report-issue-form";
+const MAX_TITLE = 120;
+
+function FieldLabel({ htmlFor, children, hint }: { htmlFor?: string; children: ReactNode; hint?: ReactNode }) {
+  return (
+    <div className="mb-1.5 flex items-baseline justify-between gap-3">
+      <label htmlFor={htmlFor} className="text-sm font-semibold text-ink">
+        {children}
+      </label>
+      {hint && <span className="text-xs text-ink-muted">{hint}</span>}
+    </div>
+  );
+}
+
+/** Selected-state styling shared by both option groups. */
+const optionClass = (selected: boolean) =>
+  cn(
+    "relative rounded-md border text-left transition-[background-color,border-color,box-shadow,transform] duration-fast",
+    "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand active:scale-[0.98]",
+    selected
+      ? "border-brand bg-brand-soft shadow-[inset_0_0_0_1px_var(--ff-brand)]"
+      : "border-hairline bg-surface hover:border-brand/40 hover:bg-surface-alt",
+  );
 
 export function ReportIssueModal({ open, onOpenChange, onToast }: ReportIssueModalProps) {
   const location = useLocation();
   const { session } = useAuth();
   const { role, name, email } = useCurrentRole();
+  const ids = useId();
 
   const [activeTab, setActiveTab] = useState<"new" | "history">("new");
 
-  // Form states
   const [category, setCategory] = useState<BugReportCategory>("bug");
   const [severity, setSeverity] = useState<BugReportSeverity>("medium");
   const [title, setTitle] = useState("");
@@ -162,18 +109,19 @@ export function ReportIssueModal({ open, onOpenChange, onToast }: ReportIssueMod
   const [includeDiagnostics, setIncludeDiagnostics] = useState(true);
   const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
   const [attachmentPreview, setAttachmentPreview] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [showErrors, setShowErrors] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [submittedTicketId, setSubmittedTicketId] = useState<string | null>(null);
 
-  // History states
   const [myTickets, setMyTickets] = useState<BugReport[]>([]);
   const [loadingTickets, setLoadingTickets] = useState(false);
+  const [ticketsError, setTicketsError] = useState(false);
 
   const reporterName = name || session?.user.email?.split("@")[0] || "Veterinarian";
   const reporterEmail = email || session?.user.email || "";
 
-  // Auto-captured diagnostic summary
   const currentRoute = location.pathname + location.search;
   const browserInfo = typeof navigator !== "undefined" ? navigator.userAgent : "Browser";
   const screenResolution =
@@ -183,43 +131,62 @@ export function ReportIssueModal({ open, onOpenChange, onToast }: ReportIssueMod
     if (!session?.user.id) return;
     setLoadingTickets(true);
     try {
-      const tickets = await fetchMyBugReports(supabase, session.user.id);
-      setMyTickets(tickets);
+      setMyTickets(await fetchMyBugReports(supabase, session.user.id));
+      setTicketsError(false);
     } catch {
-      // ignore
+      setTicketsError(true); // History says so; the form still works
     } finally {
       setLoadingTickets(false);
     }
   }, [session?.user.id]);
 
   useEffect(() => {
-    if (open && activeTab === "history") {
-      loadMyTickets();
-    }
+    if (open && activeTab === "history") loadMyTickets();
   }, [open, activeTab, loadMyTickets]);
 
+  // Free the preview's object URL when it's replaced or the modal unmounts.
+  useEffect(() => {
+    return () => {
+      if (attachmentPreview) URL.revokeObjectURL(attachmentPreview);
+    };
+  }, [attachmentPreview]);
+
   const handleFilePick = (file: File | null) => {
-    setAttachmentFile(file);
-    if (file && file.type.startsWith("image/")) {
-      const url = URL.createObjectURL(file);
-      setAttachmentPreview(url);
-    } else {
-      setAttachmentPreview(null);
+    if (file && !file.type.startsWith("image/")) {
+      onToast?.("error", "Attach an image file (PNG or JPG).");
+      return;
     }
+    setAttachmentFile(file);
+    setAttachmentPreview(file ? URL.createObjectURL(file) : null);
   };
+
+  const onDrop = (e: DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    setDragging(false);
+    handleFilePick(e.dataTransfer.files?.[0] ?? null);
+  };
+
+  const titleMissing = !title.trim();
+  const descMissing = !description.trim();
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !description.trim()) {
-      onToast?.("error", "Please provide both a ticket title and description.");
+    if (titleMissing || descMissing) {
+      setShowErrors(true);
       return;
     }
 
     setSubmitting(true);
     try {
+      // A failed screenshot upload doesn't block the report, but the reporter is told.
       let attachmentUrl = "";
+      let attachmentFailed = false;
       if (attachmentFile) {
-        attachmentUrl = await uploadBugReportAttachment(supabase, attachmentFile);
+        try {
+          attachmentUrl = await uploadBugReportAttachment(supabase, attachmentFile);
+        } catch {
+          attachmentFailed = true;
+        }
       }
 
       const diagnosticsBlock = includeDiagnostics
@@ -245,380 +212,359 @@ export function ReportIssueModal({ open, onOpenChange, onToast }: ReportIssueMod
       };
 
       const created = await createBugReport(supabase, payload);
-
       setSubmittedTicketId(created.id);
-      onToast?.("success", `Ticket ${created.id} submitted directly to platform administrators!`);
+      onToast?.(
+        attachmentFailed ? "error" : "success",
+        attachmentFailed
+          ? "Report sent, but the screenshot couldn't be attached. Describe what you saw in the report."
+          : "Report sent to the FurFeel admins.",
+      );
 
-      // Reset form
       setTitle("");
       setDescription("");
-      setAttachmentFile(null);
-      setAttachmentPreview(null);
+      setShowErrors(false);
+      handleFilePick(null);
       loadMyTickets();
-    } catch (err: any) {
-      onToast?.("error", err.message || "Failed to submit report. Please try again.");
+    } catch (err: unknown) {
+      onToast?.("error", friendlyError(err, "send the report"));
     } finally {
       setSubmitting(false);
     }
   };
 
+  const selectedSeverity = SEVERITIES.find((s) => s.id === severity)!;
+  const onForm = activeTab === "new" && !submittedTicketId;
+
+  const footer = onForm ? (
+    <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <div className="contents">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => onOpenChange(false)}
+          disabled={submitting}
+          className="h-11 w-full sm:h-10 sm:w-auto"
+        >
+          Cancel
+        </Button>
+        <Button type="submit" form={FORM_ID} disabled={submitting} className="h-11 w-full sm:h-10 sm:w-auto">
+          {submitting ? (
+            <>
+              <RefreshCw className="h-4 w-4 animate-spin" aria-hidden="true" /> Sending…
+            </>
+          ) : (
+            <>
+              <Send className="h-4 w-4" aria-hidden="true" /> Send report
+            </>
+          )}
+        </Button>
+      </div>
+    </div>
+  ) : undefined;
+
   return (
     <Dialog
       open={open}
       onClose={() => onOpenChange(false)}
-      title="Help & Issue Reporting"
-      className="max-w-2xl"
+      title="Help and issue reporting"
+      className="sm:max-w-2xl"
+      sheet
+      footer={footer}
     >
-      <p className="text-xs text-ink-muted -mt-2 mb-4">
-        Communicate bugs, collar anomalies, or system feedback directly to FurFeel platform administrators.
-      </p>
-
-      {/* Top Tab Bar */}
-      <div className="flex flex-wrap border-b border-hairline mb-4">
-        <button
-          type="button"
-          onClick={() => {
-            setActiveTab("new");
-            setSubmittedTicketId(null);
-          }}
-          className={cn(
-            "flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-bold transition-colors",
-            activeTab === "new"
-              ? "border-brand text-brand"
-              : "border-transparent text-ink-muted hover:text-ink",
-          )}
-        >
-          <LifeBuoy size={16} />
-          <span>Report New Issue</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setActiveTab("history");
-            loadMyTickets();
-          }}
-          className={cn(
-            "flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-bold transition-colors",
-            activeTab === "history"
-              ? "border-brand text-brand"
-              : "border-transparent text-ink-muted hover:text-ink",
-          )}
-        >
-          <MessageSquare size={16} />
-          <span>My Tickets &amp; Status</span>
-          {myTickets.length > 0 && (
-            <span className="rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand">
-              {myTickets.length}
-            </span>
-          )}
-        </button>
+      {/* Segmented tabs: full width, thumb-sized on phones */}
+      <div role="tablist" aria-label="Report or review" className="mb-5 grid grid-cols-2 gap-1 rounded-md bg-surface-alt p-1">
+        {(
+          [
+            { id: "new", label: "New report", icon: LifeBuoy },
+            { id: "history", label: "My reports", icon: MessageSquare },
+          ] as const
+        ).map((tab) => {
+          const Icon = tab.icon;
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => {
+                setActiveTab(tab.id);
+                if (tab.id === "new") setSubmittedTicketId(null);
+              }}
+              className={cn(
+                "flex h-10 items-center justify-center gap-2 rounded-sm text-sm font-semibold transition-[background-color,color,box-shadow] duration-fast",
+                "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand",
+                active ? "bg-surface text-ink shadow-card" : "text-ink-muted hover:text-ink",
+              )}
+            >
+              <Icon size={16} aria-hidden="true" />
+              {tab.label}
+              {tab.id === "history" && myTickets.length > 0 && (
+                <span className="rounded-pill bg-brand-soft px-1.5 text-xs font-bold tabular-nums text-brand">
+                  {myTickets.length}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
       {activeTab === "new" ? (
         submittedTicketId ? (
-          /* Submission Success State */
-          <div className="p-6 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 mb-4 border border-emerald-200">
-              <CheckCircle2 size={32} />
-            </div>
-            <h3 className="text-lg font-bold text-ink mb-1">Issue Reported Successfully</h3>
-            <p className="text-sm text-ink-muted max-w-md mx-auto mb-4">
-              Your ticket <span className="font-mono font-bold text-brand">{submittedTicketId}</span> has been dispatched to the platform operations and engineering team.
+          <div className="flex flex-col items-center px-2 py-8 text-center">
+            <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-calm-soft text-calm-fg">
+              <CheckCircle2 size={30} aria-hidden="true" />
+            </span>
+            <h3 className="m-0 text-lg font-bold text-ink">Report sent</h3>
+            <p className="m-0 mt-1 max-w-sm text-sm text-ink-muted">
+              Ticket <span className="font-mono font-bold text-ink">#{submittedTicketId.slice(0, 8)}</span> is with the
+              FurFeel admins. You'll see their reply under My reports.
             </p>
-            <div className="flex flex-wrap justify-center gap-3">
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setSubmittedTicketId(null);
-                }}
-              >
-                Submit Another Report
+            <div className="mt-6 flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+              <Button variant="outline" className="h-11 sm:h-10" onClick={() => setSubmittedTicketId(null)}>
+                Report something else
               </Button>
-              <Button
-                variant="default"
-                onClick={() => {
-                  setActiveTab("history");
-                  loadMyTickets();
-                }}
-              >
-                View Ticket Status
+              <Button className="h-11 sm:h-10" onClick={() => setActiveTab("history")}>
+                View my reports
               </Button>
             </div>
           </div>
         ) : (
-          /* Issue Submission Form */
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-            {/* Auto-Captured Context Pill */}
-            <div className="rounded-lg border border-hairline bg-surface-alt/70 p-3 text-xs text-ink-muted flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="font-semibold text-ink">Reporter:</span>
-                <span>{reporterName} ({reporterEmail})</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="font-semibold text-ink">Location:</span>
-                <span className="font-mono bg-surface px-1.5 py-0.5 rounded border border-hairline text-[11px] text-brand truncate max-w-[200px]">
-                  {currentRoute}
-                </span>
-              </div>
-            </div>
-
-            {/* Category Selection */}
-            <div>
-              <Label className="mb-2 block text-xs font-bold uppercase tracking-wider text-ink-muted">
-                1. Select Issue Category
-              </Label>
-              <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 sm:grid-cols-3">
+          <form id={FORM_ID} onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
+            <fieldset className="m-0 border-0 p-0">
+              <legend className="mb-2 p-0 text-sm font-semibold text-ink">What's it about?</legend>
+              <div role="radiogroup" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {CATEGORIES.map((cat) => {
                   const Icon = cat.icon;
-                  const isSelected = category === cat.id;
+                  const selected = category === cat.id;
                   return (
                     <button
                       key={cat.id}
                       type="button"
+                      role="radio"
+                      aria-checked={selected}
                       onClick={() => setCategory(cat.id)}
-                      className={cn(
-                        "flex flex-col items-start gap-1 rounded-lg border p-2.5 text-left transition-all",
-                        isSelected
-                          ? "border-brand bg-brand-soft/60 shadow-xs ring-1 ring-brand"
-                          : "border-hairline bg-surface hover:bg-surface-alt",
-                      )}
+                      className={cn(optionClass(selected), "flex min-h-14 items-center gap-3 px-3 py-2.5")}
                     >
-                      <div className="flex items-center gap-1.5 font-bold text-xs text-ink">
-                        <Icon size={14} className={cn("shrink-0", isSelected ? "text-brand" : "text-ink-muted")} />
-                        <span>{cat.label}</span>
-                      </div>
-                      <span className="text-[10px] text-ink-muted leading-tight line-clamp-2">
-                        {cat.desc}
+                      <span
+                        className={cn(
+                          "flex h-9 w-9 shrink-0 items-center justify-center rounded-md transition-colors duration-fast",
+                          selected ? "bg-brand text-surface" : "bg-surface-alt text-ink-muted",
+                        )}
+                      >
+                        <Icon size={17} aria-hidden="true" />
                       </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-semibold text-ink">{cat.label}</span>
+                        <span className="block text-xs text-ink-muted">{cat.desc}</span>
+                      </span>
+                      {selected && <Check size={16} className="shrink-0 text-brand" aria-hidden="true" />}
                     </button>
                   );
                 })}
               </div>
-            </div>
+            </fieldset>
 
-            {/* Severity Selection */}
-            <div>
-              <Label className="mb-2 block text-xs font-bold uppercase tracking-wider text-ink-muted">
-                2. Urgency &amp; Severity
-              </Label>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <fieldset className="m-0 border-0 p-0">
+              <legend className="mb-2 p-0 text-sm font-semibold text-ink">How urgent is it?</legend>
+              <div role="radiogroup" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {SEVERITIES.map((sev) => {
-                  const isSelected = severity === sev.id;
+                  const selected = severity === sev.id;
                   return (
                     <button
                       key={sev.id}
                       type="button"
+                      role="radio"
+                      aria-checked={selected}
                       onClick={() => setSeverity(sev.id)}
-                      className={cn(
-                        "rounded-lg border p-2 text-center text-xs transition-all",
-                        isSelected
-                          ? "border-brand bg-brand-soft ring-1 ring-brand font-bold text-ink"
-                          : "border-hairline bg-surface text-ink-muted hover:bg-surface-alt",
-                      )}
+                      className={cn(optionClass(selected), "flex h-11 items-center justify-center gap-2 px-3 text-sm font-semibold text-ink")}
                     >
-                      <div className="font-semibold">{sev.label.split(" ")[0]}</div>
-                      <div className="text-[10px] text-ink-muted truncate">{sev.desc}</div>
+                      <span className={cn("h-2.5 w-2.5 rounded-full", sev.dot)} aria-hidden="true" />
+                      {sev.label}
                     </button>
                   );
                 })}
               </div>
+              <p className="m-0 mt-2 text-xs text-ink-muted" aria-live="polite">
+                {selectedSeverity.desc}
+              </p>
+            </fieldset>
+
+            <div>
+              <FieldLabel htmlFor={`${ids}-title`} hint={`${title.length}/${MAX_TITLE}`}>
+                Short summary
+              </FieldLabel>
+              <Input
+                id={`${ids}-title`}
+                placeholder="Collar dropped off the board during a stress spike"
+                value={title}
+                maxLength={MAX_TITLE}
+                onChange={(e) => setTitle(e.target.value)}
+                aria-invalid={showErrors && titleMissing}
+                aria-describedby={showErrors && titleMissing ? `${ids}-title-err` : undefined}
+                className={cn("h-11", showErrors && titleMissing && "border-high-fg")}
+              />
+              {showErrors && titleMissing && (
+                <p id={`${ids}-title-err`} className="m-0 mt-1.5 text-xs font-medium text-high-fg">
+                  Add a short summary.
+                </p>
+              )}
             </div>
 
-            {/* Title & Description */}
-            <div className="flex flex-col gap-3">
-              <div>
-                <Label htmlFor="issue-title" className="text-xs font-bold">
-                  Issue Summary / Title <span className="text-rose-500">*</span>
-                </Label>
-                <Input
-                  id="issue-title"
-                  placeholder="e.g. Collar BLE disconnected during stress surge on Board"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  className="mt-1"
-                  required
-                />
-              </div>
-
-              <div>
-                <Label htmlFor="issue-desc" className="text-xs font-bold">
-                  Details &amp; Observations <span className="text-rose-500">*</span>
-                </Label>
-                <Textarea
-                  id="issue-desc"
-                  rows={4}
-                  placeholder="Please describe what happened, patient/device involved, and any steps to reproduce the error..."
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className="mt-1 text-xs"
-                  required
-                />
-              </div>
+            <div>
+              <FieldLabel htmlFor={`${ids}-desc`}>What happened?</FieldLabel>
+              <Textarea
+                id={`${ids}-desc`}
+                rows={5}
+                placeholder="What you were doing, which dog or collar was involved, and the steps to make it happen again."
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                aria-invalid={showErrors && descMissing}
+                aria-describedby={showErrors && descMissing ? `${ids}-desc-err` : undefined}
+                className={cn("text-sm", showErrors && descMissing && "border-high-fg")}
+              />
+              {showErrors && descMissing && (
+                <p id={`${ids}-desc-err`} className="m-0 mt-1.5 text-xs font-medium text-high-fg">
+                  Describe what happened.
+                </p>
+              )}
             </div>
 
-            {/* Optional Screenshot Attachment & Diagnostics */}
-            <div className="flex flex-col gap-2 rounded-lg border border-hairline bg-surface-alt/40 p-3">
-              <div className="flex items-center justify-between">
-                <Label className="text-xs font-semibold text-ink flex items-center gap-1.5">
-                  <Paperclip size={13} className="text-ink-muted" />
-                  <span>Attach Screenshot or Photo (Optional)</span>
-                </Label>
-                {attachmentFile && (
-                  <button
-                    type="button"
-                    onClick={() => handleFilePick(null)}
-                    className="text-xs text-rose-600 hover:underline flex items-center gap-1"
-                  >
-                    <X size={12} /> Remove
-                  </button>
-                )}
-              </div>
-
+            <div>
+              <FieldLabel hint="Optional">Screenshot</FieldLabel>
               {attachmentPreview ? (
-                <div className="relative mt-1 inline-block">
+                <div className="flex items-center gap-3 rounded-md border border-hairline bg-surface-alt p-2">
                   <img
                     src={attachmentPreview}
-                    alt="Attachment Preview"
-                    className="h-20 rounded border border-hairline object-cover"
+                    alt="Screenshot to attach"
+                    className="h-16 w-24 shrink-0 rounded-sm border border-hairline object-cover"
                   />
-                  <span className="block text-[11px] text-ink-muted mt-1 truncate">
-                    {attachmentFile?.name}
-                  </span>
+                  <span className="min-w-0 flex-1 truncate text-sm text-ink">{attachmentFile?.name}</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleFilePick(null)}
+                    aria-label="Remove screenshot"
+                    className="h-9 w-9 shrink-0 px-0"
+                  >
+                    <X size={16} />
+                  </Button>
                 </div>
               ) : (
-                <label className="flex cursor-pointer items-center justify-center gap-2 rounded border border-dashed border-hairline bg-surface p-3 text-xs text-ink-muted transition-colors hover:border-brand/40 hover:text-brand">
-                  <UploadCloud size={16} />
-                  <span>Click or drag image file here (PNG, JPG)</span>
+                <label
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDragging(true);
+                  }}
+                  onDragLeave={() => setDragging(false)}
+                  onDrop={onDrop}
+                  className={cn(
+                    "flex cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-dashed px-4 py-5 text-center transition-colors duration-fast",
+                    "focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand",
+                    dragging ? "border-brand bg-brand-soft" : "border-hairline bg-surface hover:border-brand/50 hover:bg-surface-alt",
+                  )}
+                >
+                  <ImagePlus size={22} className="text-brand" aria-hidden="true" />
+                  <span className="text-sm font-semibold text-ink">
+                    <span className="hidden sm:inline">Drop an image here or </span>
+                    <span className="text-brand">choose a file</span>
+                  </span>
+                  <span className="text-xs text-ink-muted">PNG or JPG</span>
                   <input
                     type="file"
                     accept="image/*"
-                    className="hidden"
+                    className="sr-only"
                     onChange={(e) => handleFilePick(e.target.files?.[0] ?? null)}
                   />
                 </label>
               )}
-
-              <label className="flex items-center gap-2 text-xs text-ink-muted cursor-pointer mt-1">
-                <input
-                  type="checkbox"
-                  checked={includeDiagnostics}
-                  onChange={(e) => setIncludeDiagnostics(e.target.checked)}
-                  className="h-3.5 w-3.5 rounded border-hairline text-brand focus:ring-brand"
-                />
-                <span>Include automatic screen route, device, and browser diagnostic context</span>
-              </label>
             </div>
 
-            {/* Action Buttons */}
-            <div className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-hairline bg-surface py-3">
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => onOpenChange(false)}
-                disabled={submitting}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                variant="default"
-                disabled={submitting || !title.trim() || !description.trim()}
-              >
-                {submitting ? (
-                  <>
-                    <RefreshCw className="mr-1.5 h-4 w-4 animate-spin" /> Submitting Ticket...
-                  </>
-                ) : (
-                  <>
-                    <Send className="mr-1.5 h-4 w-4" /> Submit Report to Admin
-                  </>
-                )}
-              </Button>
-            </div>
+            <label className="flex cursor-pointer items-start gap-3 rounded-md border border-hairline bg-surface-alt px-3 py-3">
+              <input
+                type="checkbox"
+                checked={includeDiagnostics}
+                onChange={(e) => setIncludeDiagnostics(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--ff-brand)]"
+              />
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-ink">Include page and browser details</span>
+                <span className="block text-xs text-ink-muted">
+                  Sent as {reporterName}
+                  {reporterEmail && ` (${reporterEmail})`} from{" "}
+                  <span className="font-mono text-ink">{currentRoute}</span>. Helps admins reproduce it.
+                </span>
+              </span>
+            </label>
           </form>
         )
       ) : (
-        /* My Reported Tickets Tab */
         <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-ink-muted">
-              Past tickets submitted by your account
-            </span>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={loadMyTickets}
-              disabled={loadingTickets}
-            >
-              <RefreshCw className={cn("mr-1 h-3.5 w-3.5", loadingTickets && "animate-spin")} />
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm text-ink-muted">Reports sent from your account</span>
+            <Button variant="outline" size="sm" onClick={loadMyTickets} disabled={loadingTickets} className="h-9 gap-1.5">
+              <RefreshCw className={cn("h-3.5 w-3.5", loadingTickets && "animate-spin")} aria-hidden="true" />
               Refresh
             </Button>
           </div>
 
-          {loadingTickets ? (
-            <div className="py-8 text-center text-xs text-ink-muted">
-              Loading submitted tickets...
+          {loadingTickets && myTickets.length === 0 ? (
+            <div className="flex flex-col gap-2" aria-busy="true" aria-label="Loading your reports">
+              {[0, 1].map((i) => (
+                <div key={i} className="h-24 animate-pulse rounded-md bg-surface-alt motion-reduce:animate-none" />
+              ))}
             </div>
+          ) : ticketsError && myTickets.length === 0 ? (
+            <EmptyState icon={<Inbox size={24} strokeWidth={1.75} />}>
+              Couldn&apos;t load your reports. Check your connection and reopen this window.
+            </EmptyState>
           ) : myTickets.length === 0 ? (
-            <EmptyState>No issues reported yet. Your dashboard is running smoothly! 🐾</EmptyState>
+            <EmptyState icon={<Inbox size={24} strokeWidth={1.75} />}>
+              You haven't sent any reports yet.
+            </EmptyState>
           ) : (
-            <div className="flex flex-col gap-3 max-h-[420px] overflow-y-auto pr-1">
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">
               {myTickets.map((ticket) => {
-                const statusCfg = STATUS_CONFIG[ticket.status];
-                const StatusIcon = statusCfg.icon;
-
+                const status = STATUS_CONFIG[ticket.status];
+                const StatusIcon = status.icon;
+                const cat = CATEGORIES.find((c) => c.id === ticket.category);
                 return (
-                  <div
-                    key={ticket.id}
-                    className="rounded-lg border border-hairline bg-surface p-4 shadow-xs flex flex-col gap-2.5"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-mono text-xs font-bold text-brand">
-                            #{ticket.id.slice(0, 8)}
-                          </span>
-                          <span
-                            className={cn(
-                              "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold border",
-                              statusCfg.badgeClass,
-                            )}
-                          >
-                            <StatusIcon size={12} />
-                            {statusCfg.label}
-                          </span>
-                          <span className="rounded bg-surface-alt px-1.5 py-0.5 text-[10px] font-semibold text-ink-muted capitalize">
-                            {ticket.category.replace("_", " ")}
-                          </span>
-                        </div>
-                        <h4 className="m-0 mt-1 text-sm font-bold text-ink">{ticket.title}</h4>
-                      </div>
-                      <span className="text-[11px] text-ink-muted flex-shrink-0">
-                        {formatPhilippineTime(ticket.created_at)}
+                  <li key={ticket.id} className="rounded-md border border-hairline bg-surface p-3 sm:p-4">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-xs font-semibold",
+                          status.className,
+                        )}
+                      >
+                        <StatusIcon size={12} aria-hidden="true" />
+                        {status.label}
                       </span>
+                      <span className="text-xs text-ink-muted">{cat?.label ?? ticket.category.replace("_", " ")}</span>
+                      <time
+                        dateTime={ticket.created_at}
+                        title={formatPhilippineTime(ticket.created_at)}
+                        className="ml-auto text-xs text-ink-muted"
+                      >
+                        {timeAgo(ticket.created_at)}
+                      </time>
                     </div>
-
-                    <p className="m-0 text-xs text-ink-muted whitespace-pre-wrap line-clamp-3 bg-surface-alt/40 p-2 rounded">
-                      {ticket.description}
+                    <h4 className="m-0 mt-2 text-sm font-semibold text-ink">{ticket.title}</h4>
+                    <p className="m-0 mt-1 line-clamp-2 whitespace-pre-wrap text-xs text-ink-muted">
+                      {ticket.description.split("\n\n--- Diagnostic Context ---")[0]}
                     </p>
-
-                    {/* Admin Response Section if present */}
                     {ticket.admin_notes && (
-                      <div className="rounded-md border border-blue-200 bg-blue-50/60 p-3 text-xs">
-                        <div className="flex items-center gap-1.5 font-bold text-blue-900 mb-1">
-                          <MessageSquare size={13} className="text-blue-700" />
-                          <span>Platform Admin Resolution Response:</span>
-                        </div>
-                        <p className="m-0 text-blue-950 font-medium whitespace-pre-wrap">
-                          {ticket.admin_notes}
-                        </p>
+                      <div className="mt-3 rounded-sm border-l-2 border-brand bg-brand-soft px-3 py-2">
+                        <div className="text-xs font-semibold text-brand-strong">Admin reply</div>
+                        <p className="m-0 mt-0.5 whitespace-pre-wrap text-sm text-ink">{ticket.admin_notes}</p>
                       </div>
                     )}
-                  </div>
+                    <div className="mt-2 font-mono text-[11px] text-ink-muted">#{ticket.id.slice(0, 8)}</div>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           )}
         </div>
       )}

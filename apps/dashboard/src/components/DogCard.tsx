@@ -9,6 +9,7 @@ import { supabase } from "../lib/supabaseClient.ts";
 import { getMediaSignedUrl, uploadDogPhoto, type MonitoringBoardRow } from "../lib/queries.ts";
 import { formatPosture } from "../lib/posture.ts";
 import { timeAgo } from "../lib/time.ts";
+import { currentLevel, isFresh } from "../lib/freshness.ts";
 import { HarnessBattery } from "./HarnessBattery.tsx";
 import { cn } from "../lib/cn.ts";
 import { dogTint } from "../lib/dogTint.ts";
@@ -38,15 +39,20 @@ function GlassChip({
 
 export function DogCard({
   row,
+  now = Date.now(),
   onPhotoChanged,
 }: {
   row: MonitoringBoardRow;
+  /** Board clock, so a card turns "No recent data" without a reload. */
+  now?: number;
   onPhotoChanged: (dogId: string, newPhotoPath?: string) => void;
 }) {
   const navigate = useNavigate();
   const toast = useToast();
   const { dog, device, latestReading, latestClassification, openAlertCount } = row;
-  const level = latestClassification?.stress_level;
+  // Only a recent level is shown as the dog's state; an old one is history.
+  const level = currentLevel(latestClassification, now);
+  const lastAt = latestReading?.captured_at ?? latestClassification?.created_at ?? null;
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [photoVersion, setPhotoVersion] = useState<number>(0);
   const [uploading, setUploading] = useState(false);
@@ -119,12 +125,12 @@ export function DogCard({
     }
   };
 
-  const hasReading = Boolean(latestReading);
   const isMaintenance = device?.status === "maintenance";
-  const online = (hasReading || device?.status === "active") && !isMaintenance;
-  const offline = !hasReading && device?.status === "offline";
+  const online = Boolean(device) && isFresh(lastAt, now) && !isMaintenance;
+  const offline = Boolean(device) && !online && !isMaintenance && device?.status !== "inactive";
   const battery = latestReading?.battery_percent ?? device?.battery_percent;
-  const showBattery = device?.status === "offline" || (typeof battery === "number" && battery <= 15);
+  // Only a low battery earns space on the photo; an old "95%" is just noise.
+  const showBattery = typeof battery === "number" && battery <= 15;
   const urgent = level === "moderate" || level === "high";
 
   // Same gradient as the mobile card: clear over the photo, rising into the
@@ -132,12 +138,14 @@ export function DogCard({
   const tone = level ? `var(--ff-status-${level}-fg)` : "var(--ff-brand-ink)";
   const dark = `color-mix(in srgb, ${tone} 60%, black)`;
   const collarStatus = online
-    ? "Collar active"
+    ? "Collar sending"
     : isMaintenance
       ? "Maintenance"
       : offline
-        ? "Offline"
-        : "Unassigned";
+        ? "Collar not sending"
+        : device
+          ? "Collar inactive"
+          : "No collar";
   const details = [
     [dog.breed, row.ownerName],
     [
@@ -147,7 +155,7 @@ export function DogCard({
         : null,
     ],
     [
-      latestReading?.ambient_temperature_c != null ? `${latestReading.ambient_temperature_c}°C` : null,
+      latestReading?.ambient_temperature_c != null ? `Room ${latestReading.ambient_temperature_c}°C` : null,
       latestReading ? formatPosture(latestReading.posture).shortLabel : null,
     ],
   ]
@@ -215,7 +223,7 @@ export function DogCard({
                 onPhoto
                 percent={battery}
                 reportedAt={latestReading?.captured_at}
-                offline={device?.status === "offline"}
+                offline={offline}
               />
             )}
             {openAlertCount > 0 && (
@@ -241,7 +249,7 @@ export function DogCard({
             </button>
             <GlassChip>
               {level && <span className="h-2 w-2 rounded-full bg-white" aria-hidden="true" />}
-              {level ? level[0].toUpperCase() + level.slice(1) : "No telemetry"}
+              {level ? level[0].toUpperCase() + level.slice(1) : lastAt ? "No recent data" : "No readings yet"}
             </GlassChip>
           </div>
         </div>
@@ -262,9 +270,13 @@ export function DogCard({
             {dog.name}
           </Link>
           <p className="m-0 truncate text-xs text-white/90">
-            {latestReading?.heart_rate_bpm != null || latestReading?.respiratory_rate_bpm != null
-              ? `${latestReading.heart_rate_bpm ?? "—"} bpm · ${latestReading.respiratory_rate_bpm ?? "—"} br/min`
-              : "No recent data"}
+            {!level
+              ? lastAt
+                ? `Last reading ${timeAgo(lastAt)}`
+                : "Waiting for the collar"
+              : latestReading?.heart_rate_bpm != null || latestReading?.respiratory_rate_bpm != null
+                ? `${latestReading.heart_rate_bpm ?? "—"} bpm · ${latestReading.respiratory_rate_bpm ?? "—"} br/min`
+                : "Vitals not reported"}
           </p>
           <div className="hidden pt-1 text-[11px] leading-snug text-white/85 group-hover:block group-focus-within:block">
             {details.map((line) => (

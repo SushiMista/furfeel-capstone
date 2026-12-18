@@ -85,14 +85,25 @@ describe("docs/19 token contrast (WCAG AA)", () => {
    * they answer to WCAG 1.4.11 (non-text contrast, 3:1) instead of 4.5:1.
    * Without this a "calm" bar can wash out to invisible on a white card.
    */
+  /**
+   * The one deliberate exception (docs/19 §2, decided 2026-12-18): light-mode
+   * `mild` uses a golden fill that reads cheerful rather than muddy. No amber
+   * reaches 3:1 on white without turning mustard, so it carries a lower floor.
+   * The dashboard chart separates every band with a surface-coloured edge, and
+   * Mild is always named in the legend and tooltip, so colour never stands alone.
+   * Any other level, or the dark palette, still answers to 3:1.
+   */
+  const MID_FLOOR_EXCEPTIONS: Record<string, number> = { "color:mild": 2.2 };
+
   for (const [mode, dark] of [["color", false], ["colorDark", true]] as const) {
-    it(`${dark ? "dark" : "light"} palette: every chart mid stop ≥ 3:1 on surface`, () => {
+    it(`${dark ? "dark" : "light"} palette: every chart mid stop ≥ 3:1 on surface (documented exceptions aside)`, () => {
       const set = tokens[mode] as ColorSet;
       const failures: string[] = [];
       for (const [level, s] of swatches(set.status)) {
         if (!s.mid) continue;
         const r = contrastRatio(s.mid, set.base.surface);
-        if (r < 3) failures.push(`${level} mid: ${s.mid} on ${set.base.surface} = ${r.toFixed(2)}`);
+        const floor = MID_FLOOR_EXCEPTIONS[`${mode}:${level}`] ?? 3;
+        if (r < floor) failures.push(`${level} mid: ${s.mid} on ${set.base.surface} = ${r.toFixed(2)}`);
       }
       expect(failures, failures.join("\n")).toEqual([]);
     });

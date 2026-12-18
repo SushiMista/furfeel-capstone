@@ -76,7 +76,9 @@
 
   "device_alerts": {
     "_comment": "Device-health alert thresholds (docs/11 'Battery is low'). Provisional; ops/vet tunable.",
-    "low_battery_percent": 15
+    "low_battery_percent": 15,
+    "_stale_comment": "PROVISIONAL (QA 2026-12-18). Dashboards show a dog's stress level and collar as current only while its newest reading is younger than this; older ones read 'No recent data' with their age. Matches the 2-minute 'stopped sending data' cutoff assumed in check_device_offline (migration 20260711150000), pending docs/15's sampling interval.",
+    "stale_after_minutes": 2
   },
 
   "level_thresholds": {

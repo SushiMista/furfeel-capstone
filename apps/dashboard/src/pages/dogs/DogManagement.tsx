@@ -39,6 +39,7 @@ import { Dialog } from "../../components/ui/dialog.tsx";
 import { useToast } from "../../components/ui/toast.tsx";
 import { friendlyError } from "../../lib/errors.ts";
 import { cn } from "../../lib/cn.ts";
+import { currentLevel } from "../../lib/freshness.ts";
 import { formatDogAge } from "../../lib/dogAge.ts";
 
 export function DogManagement() {
@@ -92,9 +93,11 @@ export function DogManagement() {
       setUsers(uList);
       setStressLevels(
         new Map(
-          board.flatMap(({ dog, latestClassification }) =>
-            latestClassification ? [[dog.id, latestClassification.stress_level]] : [],
-          ),
+          // Only a current level (lib/freshness.ts); old ones show "No recent data".
+          board.flatMap(({ dog, latestClassification }) => {
+            const current = currentLevel(latestClassification);
+            return current ? [[dog.id, current] as const] : [];
+          }),
         ),
       );
       setError(null);
@@ -519,14 +522,12 @@ export function DogManagement() {
 
                       {/* Status */}
                       <Td>
-                        {assignedDevice?.status === "offline" ? (
-                          <span className="inline-flex rounded-full bg-surface-alt px-2.5 py-0.5 text-xs font-semibold text-ink-muted">
-                            Offline
-                          </span>
-                        ) : level ? (
+                        {level ? (
                           <StressLevelBadge level={level} />
                         ) : (
-                          <span className="text-xs text-ink-muted">No data</span>
+                          <span className="inline-flex rounded-full bg-surface-alt px-2.5 py-0.5 text-xs font-semibold text-ink-muted">
+                            No recent data
+                          </span>
                         )}
                       </Td>
 

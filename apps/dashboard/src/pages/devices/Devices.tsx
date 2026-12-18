@@ -486,7 +486,7 @@ export function Devices() {
               {(
                 [
                   ["all", "All"],
-                  ["attention", "Needs attention"],
+                  ["attention", "Collar problems"],
                   ["unassigned", "Unassigned"],
                   ["maintenance", "Maintenance"],
                   ["inactive", "Inactive"],

@@ -64,7 +64,7 @@ beforeEach(() => {
   vi.mocked(queries.fetchDogMessages).mockResolvedValue([message] as never);
   vi.mocked(queries.fetchMonitoringBoard).mockResolvedValue([] as never);
   vi.mocked(queries.fetchMonitoringBoardRowForDog).mockResolvedValue({
-    latestClassification: { stress_level: "high" },
+    latestClassification: { stress_level: "high", created_at: new Date().toISOString() },
     latestReading: { heart_rate_bpm: 132, respiratory_rate_bpm: 41, captured_at: "2026-11-05T08:00:00Z" },
     openAlertCount: 3,
   } as never);
@@ -111,7 +111,7 @@ describe("Messages", () => {
       { id: "dog-2", name: "Mochi" },
     ] as never);
     vi.mocked(queries.fetchMonitoringBoard).mockResolvedValue([
-      { dog: { id: "dog-3" }, latestClassification: { stress_level: "high" } },
+      { dog: { id: "dog-3" }, latestClassification: { stress_level: "high", created_at: new Date().toISOString() } },
     ] as never);
     renderInbox();
 

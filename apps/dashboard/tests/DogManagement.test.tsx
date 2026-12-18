@@ -28,7 +28,7 @@ vi.mock("../src/lib/queries.ts", async (importOriginal) => ({
     { id: "d1", dog_id: "dog-1", device_code: "FURFEEL-DEV-0002", display_name: "Kennel collar", status: "active" },
   ]),
   fetchMonitoringBoard: vi.fn(async () => [
-    { dog, latestClassification: { stress_level: "moderate" } },
+    { dog, latestClassification: { stress_level: "moderate", created_at: new Date().toISOString() } },
   ]),
 }));
 

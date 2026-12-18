@@ -24,6 +24,14 @@ import { Table, TBody, Td, Th, THead, Tr } from "../../components/ui/table.tsx";
 import { EmptyState } from "../../components/ui/empty-state.tsx";
 import { CardSkeleton } from "../../components/ui/skeleton.tsx";
 import { cn } from "../../lib/cn.ts";
+import {
+  collarNotSending,
+  currentLevel,
+  dogNeedsAttention,
+  STALE_AFTER_MINUTES,
+  useNow,
+  type DogFreshnessInput,
+} from "../../lib/freshness.ts";
 import { formatPosture } from "../../lib/posture.ts";
 import { formatPhilippineTime } from "../../lib/time.ts";
 import type {
@@ -42,10 +50,10 @@ const ROW_TINT: Record<StressLevel, string> = {
 };
 
 /** Device connectivity dot (docs/05 board: "device status (online dot)"). */
-function DeviceStatus({ status, hasReading }: { status: string | undefined; hasReading: boolean }) {
+function DeviceStatus({ status, sending }: { status: string | undefined; sending: boolean }) {
   const isMaintenance = status === "maintenance";
-  const online = (hasReading || status === "active") && !isMaintenance;
-  const offline = !hasReading && status === "offline";
+  const online = Boolean(status) && sending && !isMaintenance;
+  const offline = Boolean(status) && !sending && !isMaintenance && status !== "inactive";
   return (
     <span
       className={cn(
@@ -60,9 +68,18 @@ function DeviceStatus({ status, hasReading }: { status: string | undefined; hasR
         )}
         aria-hidden="true"
       />
-      {online ? "active" : isMaintenance ? "maintenance" : (status ?? "unassigned")}
+      {online ? "sending" : isMaintenance ? "maintenance" : offline ? "not sending" : (status ?? "no collar")}
     </span>
   );
+}
+
+function freshInput(r: MonitoringBoardRow): DogFreshnessInput {
+  return {
+    device: r.device,
+    latestClassification: r.latestClassification,
+    lastDataAt: r.latestReading?.captured_at ?? null,
+    openAlertCount: r.openAlertCount,
+  };
 }
 
 type BoardView = "grid" | "table";
@@ -76,7 +93,7 @@ const GROUP_KEY = "furfeel:board-group";
 const BOARD_FILTERS = [
   { id: "all", label: "All" },
   { id: "attention", label: "Needs attention" },
-  { id: "offline", label: "Offline devices" },
+  { id: "offline", label: "Not sending data" },
   { id: "moderate", label: "Moderate" },
   { id: "high", label: "High" },
 ] as const;
@@ -86,6 +103,7 @@ type BoardFilter = (typeof BOARD_FILTERS)[number]["id"];
 export function MonitoringBoard() {
   const navigate = useNavigate();
   const [rows, setRows] = useState<MonitoringBoardRow[]>([]);
+  const now = useNow();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -204,16 +222,12 @@ export function MonitoringBoard() {
     let filtered = sortBoardRows(rows, sortBy);
     if (filter === "attention") {
       filtered = filtered.filter(
-        (r) =>
-          (r.latestClassification && r.latestClassification.stress_level !== "calm") ||
-          (r.device?.status === "offline" && !r.latestReading) ||
-          r.openAlertCount > 0,
-      );
+        (r) => dogNeedsAttention(freshInput(r), now));
     } else if (filter === "offline") {
-      filtered = filtered.filter((r) => r.device?.status === "offline" && !r.latestReading);
+      filtered = filtered.filter((r) => collarNotSending(freshInput(r), now));
     } else if (filter === "moderate" || filter === "high") {
       filtered = filtered.filter(
-        (r) => r.latestClassification?.stress_level === filter,
+        (r) => currentLevel(r.latestClassification, now) === filter,
       );
     }
     const q = search.trim().toLowerCase();
@@ -229,7 +243,7 @@ export function MonitoringBoard() {
       );
     }
     return filtered;
-  }, [rows, filter, search, sortBy]);
+  }, [rows, filter, search, sortBy, now]);
 
   const groupedSections = useMemo(() => {
     if (groupBy === "none") return null;
@@ -254,16 +268,12 @@ export function MonitoringBoard() {
     return {
       all: rows.length,
       attention: rows.filter(
-        (r) =>
-          (r.latestClassification && r.latestClassification.stress_level !== "calm") ||
-          (r.device?.status === "offline" && !r.latestReading) ||
-          r.openAlertCount > 0,
-      ).length,
-      offline: rows.filter((r) => r.device?.status === "offline" && !r.latestReading).length,
-      moderate: rows.filter((r) => r.latestClassification?.stress_level === "moderate").length,
-      high: rows.filter((r) => r.latestClassification?.stress_level === "high").length,
+        (r) => dogNeedsAttention(freshInput(r), now)).length,
+      offline: rows.filter((r) => collarNotSending(freshInput(r), now)).length,
+      moderate: rows.filter((r) => currentLevel(r.latestClassification, now) === "moderate").length,
+      high: rows.filter((r) => currentLevel(r.latestClassification, now) === "high").length,
     };
-  }, [rows]);
+  }, [rows, now]);
 
   if (loading) return <CardSkeleton lines={6} />;
   if (error)
@@ -272,6 +282,8 @@ export function MonitoringBoard() {
         {error}
       </p>
     );
+
+  const liveCount = rows.filter((r) => !collarNotSending(freshInput(r), now) && r.device).length;
 
   const renderTableRows = (sectionRows: MonitoringBoardRow[]) => (
     <Card>
@@ -291,7 +303,7 @@ export function MonitoringBoard() {
         </THead>
         <TBody>
           {sectionRows.map((row) => {
-            const level = row.latestClassification?.stress_level;
+            const level = currentLevel(row.latestClassification, now);
             return (
               <Tr
                 key={row.dog.id}
@@ -326,14 +338,14 @@ export function MonitoringBoard() {
                   <div className="text-[10px] text-ink-muted/80">{row.clinicName ?? "—"}</div>
                 </Td>
                 <Td>
-                  <DeviceStatus status={row.device?.status} hasReading={Boolean(row.latestReading)} />
+                  <DeviceStatus status={row.device?.status} sending={!collarNotSending(freshInput(row), now)} />
                   <HarnessBattery percent={row.latestReading?.battery_percent ?? row.device?.battery_percent} reportedAt={row.latestReading?.battery_percent != null ? row.latestReading.captured_at : null} offline={row.device?.status === "offline"} />
                 </Td>
                 <Td>
                   {level ? (
                     <StressLevelBadge level={level} className={level !== "calm" ? "bg-surface" : undefined} />
                   ) : (
-                    <span className="text-ink-muted">—</span>
+                    <span className="text-xs text-ink-muted">No recent data</span>
                   )}
                 </Td>
                 <Td className="text-right tabular-nums">{row.latestReading?.heart_rate_bpm ?? "—"}</Td>
@@ -381,16 +393,13 @@ export function MonitoringBoard() {
         <div>
           <div className="flex items-center gap-2.5">
             <h1 className="m-0 text-2xl font-black text-ink tracking-tight">Monitoring Board</h1>
-            <span className="flex h-2.5 w-2.5 relative">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-calm-fg opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-calm-fg"></span>
-            </span>
             <Badge variant="neutral" className="text-xs font-semibold">
-              {visible.length} of {rows.length} live
+              {liveCount} of {rows.length} sending now
             </Badge>
           </div>
           <p className="text-xs text-ink-muted mt-1 m-0">
-            Real-time canine biometric telemetry & autonomic stress surveillance.
+            Every dog&apos;s current stress level, worst first. A dog with no reading in the last{" "}
+            {STALE_AFTER_MINUTES} minutes shows &ldquo;No recent data&rdquo;.
           </p>
         </div>
 
@@ -557,7 +566,7 @@ export function MonitoringBoard() {
                 {view === "grid" ? (
                   <div className="ff-enter-list grid gap-3 grid-cols-[repeat(auto-fill,minmax(190px,1fr))]">
                     {sectionRows.map((row) => (
-                      <DogCard key={row.dog.id} row={row} onPhotoChanged={refreshDog} />
+                      <DogCard key={row.dog.id} row={row} now={now} onPhotoChanged={refreshDog} />
                     ))}
                   </div>
                 ) : (
@@ -570,7 +579,7 @@ export function MonitoringBoard() {
           /* Ungrouped Cards View */
           <div className="ff-enter-list grid gap-3 grid-cols-[repeat(auto-fill,minmax(190px,1fr))]">
             {visible.map((row) => (
-              <DogCard key={row.dog.id} row={row} onPhotoChanged={refreshDog} />
+              <DogCard key={row.dog.id} row={row} now={now} onPhotoChanged={refreshDog} />
             ))}
           </div>
         ) : (

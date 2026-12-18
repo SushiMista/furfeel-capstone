@@ -79,11 +79,15 @@ Pair color with **word + dot/icon** always — never color alone.
 | Level | text/icon (`fg`) | chart fill (`mid`) | soft bg | notes |
 |---|---|---|---|---|
 | `calm` | `#0C7C6F` teal-green | `#2CA089` | `#E6F6F3` | reassuring, "normal" |
-| `mild` | `#956603` amber | `#BE8927` | `#FBF3D6` | gentle heads-up |
-| `moderate` | `#A85311` orange | `#D9773F` | `#FCEBD9` | attention |
+| `mild` | `#956603` amber | `#E0A100` golden ¹ | `#FBF3D6` | gentle heads-up |
+| `moderate` | `#A85311` orange | `#F26A0F` | `#FCEBD9` | attention |
 | `high` | `#CA2323` red | `#E05A4E` | `#FBE4E2` | urgent (dashboard uses full red; owner app may soften to coral `#B74231` for a less alarming feel — both from tokens) |
 
 **The `mid` stop answers to a different rule than `fg`.** Added 2026-08-01 for bars, sparklines, and `fl_chart` series. A chart fill is a *graphical object*, not text, so it is governed by WCAG 1.4.11 at **3:1** — not the 4.5:1 that §9 imposes on type. Holding chart fills to the text rule would force them nearly as dark as `fg` and collapse the tonal separation a chart depends on. `mid` is never used for text; `fg` is the only contrast-guaranteed type colour in the ramp. CI enforces both rules separately (`apps/dashboard/tests/contrast.test.ts`).
+
+*Changed 2026-12-18:* `moderate` mid `#D9773F` → `#F26A0F` (3.07:1, more saturated at the same contrast) and `mild` mid `#BE8927` → `#E0A100`. The old fills read muddy on the Overview stress chart. Text (`fg`) and the dark-theme stops are unchanged.
+
+¹ **Deliberate exception to the 3:1 chart rule.** No amber reaches 3:1 on white without turning mustard, so `mild` mid is a golden at **2.27:1**, chosen by the team for a cheerful rather than sad chart. It is safe to read because (a) the dashboard stress chart draws a surface-coloured edge round every band, so Mild never touches white or another colour directly, and (b) Mild is always named, with its %, in the legend and tooltip, so colour never carries meaning alone. `contrast.test.ts` holds light `mild` to a 2.2:1 floor and everything else to 3:1. Mobile `fl_chart` series using this stop should add the same band edge.
 
 ## 3. Typography
 - **Font:** **Inter** across both surfaces (clean, neutral, excellent at small sizes for dense clinical data; pairs natively with shadcn/Tremor). Flutter via `google_fonts` (Inter). Numbers use tabular figures for aligned vitals.

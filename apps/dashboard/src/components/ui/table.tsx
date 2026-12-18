@@ -2,8 +2,10 @@ import type { HTMLAttributes, TdHTMLAttributes, ThHTMLAttributes } from "react";
 import { cn } from "../../lib/cn.ts";
 
 export function Table({ className, ...props }: HTMLAttributes<HTMLTableElement>) {
+  // relative: keeps absolutely positioned cell content (sr-only labels, menus)
+  // inside the scroll box instead of widening the whole page on phones.
   return (
-    <div className="w-full overflow-x-auto">
+    <div className="relative w-full overflow-x-auto">
       <table className={cn("w-full border-collapse text-left text-sm", className)} {...props} />
     </div>
   );
