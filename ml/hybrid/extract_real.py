@@ -33,7 +33,7 @@ for _, r in inv.iterrows():
 iv = pd.DataFrame(rows); iv.to_csv(OUT / 'real_invoxia_windows.csv', index=False)
 
 # ---------- Shimamura (RRI before / during / after animal-assisted activity)
-raw = pd.read_csv(R / 'shimamura_hrv_stress/Repository/:RRI_data.csv', header=None, encoding='utf-8-sig')
+raw = pd.read_csv(R / 'shimamura_hrv_stress/Repository/RRI_data.csv', header=None, encoding='utf-8-sig')
 rows = []
 for c in raw.columns:
     dog, trial, phase = raw.iloc[0, c].strip(), raw.iloc[1, c], raw.iloc[2, c].strip()

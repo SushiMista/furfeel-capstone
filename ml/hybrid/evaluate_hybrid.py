@@ -65,7 +65,7 @@ print('\nExternal check on Shimamura real dogs (physiology-only RF):\n', ext.to_
 pd_ = sh[sh.phase.isin(['PRE', 'DARA'])]
 auc = roc_auc_score(pd_.phase == 'DARA', pd_.p_stress); print('AUC session vs before:', round(auc, 3))
 # cortisol link: per dog x trial, change in cortisol vs change in model stress
-cort = pd.read_csv(pathlib.Path(__file__).resolve().parents[1] / 'real_data/shimamura_hrv_stress/Repository/:cortisol_data.csv',
+cort = pd.read_csv(pathlib.Path(__file__).resolve().parents[1] / 'real_data/shimamura_hrv_stress/Repository/cortisol_data.csv',
                    header=None, encoding='utf-8-sig')
 pairs = []
 for _, r in cort.iloc[2:].iterrows():
