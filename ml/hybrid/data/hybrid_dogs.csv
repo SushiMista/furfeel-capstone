@@ -1,0 +1,23 @@
+dog_name,breed,sex,age_years,weight_kg,size_class,brachycephalic,temperament,indoor_aircon,baseline_heart_rate_bpm,baseline_respiratory_rate_bpm,baseline_hrv_rmssd_ms,baseline_hrv_sdnn_ms,device_code,data_source
+Choco,Shih Tzu,M,4.0,6.2,small,True,neutral,True,67,18,286,218,FURFEEL-SYN-001,synthetic
+Snow,Shih Tzu,F,7.0,5.4,small,True,calm,False,58,21,213,184,FURFEEL-SYN-002,synthetic
+Kimchi,Shih Tzu,F,2.0,4.9,small,True,anxious,True,68,22,192,153,FURFEEL-SYN-003,synthetic
+Peanut,Pomeranian,M,3.0,2.8,small,False,anxious,False,71,20,152,121,FURFEEL-SYN-004,synthetic
+Coco,Pomeranian,F,6.0,3.1,small,False,neutral,True,69,15,217,181,FURFEEL-SYN-005,synthetic
+Tofu,Chihuahua,M,5.0,2.3,small,False,anxious,False,68,15,337,318,FURFEEL-SYN-006,synthetic
+Yumi,Chihuahua,F,9.0,2.6,small,False,neutral,False,68,21,208,174,FURFEEL-SYN-007,synthetic
+Biscuit,Toy Poodle,M,3.0,3.4,small,False,neutral,True,66,18,287,270,FURFEEL-SYN-008,synthetic
+Nala,Maltese,F,4.0,3.2,small,False,calm,False,70,18,246,220,FURFEEL-SYN-009,synthetic
+Pepper,Pug,M,5.0,8.1,small,True,calm,False,63,19,308,269,FURFEEL-SYN-010,synthetic
+Lucky,Pug,M,8.0,8.7,small,True,neutral,True,68,18,171,156,FURFEEL-SYN-011,synthetic
+Ollie,Miniature Dachshund,M,6.0,5.0,small,False,neutral,False,67,15,255,222,FURFEEL-SYN-012,synthetic
+Sushi,Yorkshire Terrier,F,2.0,2.9,small,False,anxious,True,63,15,267,232,FURFEEL-SYN-013,synthetic
+Brownie,Aspin (small mix),F,4.0,7.5,small,False,calm,False,60,13,180,161,FURFEEL-SYN-014,synthetic
+Bantay,Jack Russell Terrier,M,3.0,6.8,small,False,neutral,False,53,18,336,317,FURFEEL-SYN-015,synthetic
+Mimi,French Bulldog,F,5.0,9.6,small,True,anxious,True,65,21,262,197,FURFEEL-SYN-016,synthetic
+Twin-INV00,Beagle (twin of real dog),?,4.5,9.3,small,False,calm,False,61,14,407,324,FURFEEL-SYN-017,synthetic_twin
+Twin-INV01,Beagle (twin of real dog),?,4.5,10.0,small,False,neutral,False,76,13,245,215,FURFEEL-SYN-018,synthetic_twin
+Twin-INV11,Berger (twin of real dog),?,5.5,11.0,small,False,anxious,False,50,13,474,346,FURFEEL-SYN-019,synthetic_twin
+Twin-INV12,Berger (twin of real dog),?,4.0,10.5,small,False,neutral,False,62,12,336,296,FURFEEL-SYN-020,synthetic_twin
+Twin-INV24,Fox Terrier (twin of real dog),?,9.5,9.0,small,False,calm,False,79,12,269,239,FURFEEL-SYN-021,synthetic_twin
+Twin-INV36,Whippet (twin of real dog),?,2.5,11.7,small,False,anxious,False,57,12,231,209,FURFEEL-SYN-022,synthetic_twin

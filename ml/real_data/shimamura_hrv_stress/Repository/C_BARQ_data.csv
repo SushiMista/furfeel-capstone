@@ -1,0 +1,59 @@
+﻿category,question,dog A,dog B,dog C,dog D
+trainability and obedience,Obeys a stay command immediately. ,4,3,3,4
+trainability and obedience,"When off the leash, returns immediately when called. ",4,3,3,4
+trainability and obedience,Slow to learn new tricks or tasks. ,2,1,2,0
+separation-related anxiety behaviours,Restlessness/agitation/pacing,0,0,0,0
+separation-related anxiety behaviours,whining,0,0,0,1
+separation-related anxiety behaviours,barking,0,0,0,0
+separation-related physiological reactions,excessive salivation,0,0,0,0
+separation-related physiological reactions,"chewing/scratching at doors, floor, windows, curtains, etc.",0,0,0,0
+separation-related physiological reactions,loss of appetite,0,0,0,2
+aggression towards people,When stepped over by a member of the hosehold.,0,0,0,0
+aggression towards people,When approached directly by anunfamiliar child while being walked or exercised on a leash.,0,1,0,0
+aggression towards people,When stared at directly by a member of the household,0,0,0,0
+aggression towards people,When approached directly by an unfamiliar adult while being walked or exercised on a leash.,0,1,0,1
+aggression towards people,When an unfamiliar person tries to touch or pet the dog.,0,,0,0
+"fear and anxiety towards strangers, dogs, unfamiliar situations",When approached directly by an unfamiliar male adult while away from the home.,0,2,2,1
+"fear and anxiety towards strangers, dogs, unfamiliar situations",When approached directly by an unfamiliar child while away from the home.,0,1,2,0
+"fear and anxiety towards strangers, dogs, unfamiliar situations",When an unfamiliar person tries to touch or pet the dog.,0,,0,0
+"fear and anxiety towards strangers, dogs, unfamiliar situations",When approached directly by an unfamiliar dog of the same or larger size.,1,2,2,1
+"fear and anxiety towards strangers, dogs, unfamiliar situations",When approached directly by an unfamiliar dog of a smaller size.,1,1,0,2
+"fear and anxiety towards strangers, dogs, unfamiliar situations","When first exposed to unfamiliar situations (e.g., first car trip, first time in elevator, first visit to veterinarian, etc.).",0,2,2,1
+"fear and anxiety towards strangers, dogs, unfamiliar situations",In response to wind or wind-blown objects.,0,2,2,1
+"fear and anxiety towards strangers, dogs, unfamiliar situations","When having nails clipped by a household
+member.",2,1,4,3
+"fear and anxiety towards strangers, dogs, unfamiliar situations","When barked, growled, or lunged at by an unfamiliar dog.",0,,2,2
+territorial aggression,"When strangers walk past the home while
+the dog is in the yard.",0,3,0,0
+territorial aggression,When mailmen or other delivery workers approach the home.,0,2,0,0
+territorial aggression,Toward unfamiliar persons visiting your home.,0,1,0,0
+territorial aggression,"When joggers, cyclists, roller skaters, or skateboarders pass the home while the dog is in the yard.",0,2,0,0
+territorial aggression,When an unfamiliar person approaches the owner or a member of the owner’s family at home.,0,1,0,1
+territorial aggression,"Toward cats, squirrels, and other animals entering its yard.",,,,
+hyperactivity,"Active, energetic, always on the go.",0,0,2,0
+hyperactivity,"Playful, puppyish, boisterous.",0,0,2,2
+hyperactivity,"Hyperactive, restless, has trouble settling down.",0,0,1,0
+aggression towards approaching unknown dogs,"When approached directly by an
+unfamiliar male dog while being walked or exercised on a leash.",0,2,1,2
+aggression towards approaching unknown dogs,When approached directly by an unfamiliar female dog while being walked or exercised on a leash.,0,2,1,2
+resource guarding-related aggression,"When food is taken away by a member of
+the household.",0,0,0,0
+abnormal behavior,Licks people or objects excessively.,0,0,0,1
+abnormal behavior,"Rolls in animal droppings or other “smelly”
+substances.",1,0,0,2
+excitability,When visitors arrive at its home.,1,4,3,4
+excitability,Just before being taken for a walk.,3,1,1,1
+excitability,Just before being taken on a car trip.,3,1,0,1
+excitability,When you or other members of the household come home after a brief absence.,2,1,0,1
+excitability,When playing with you or other members of your household.,1,3,1,3
+excitability,When the doorbell rings.,1,3,3,3
+attachment behaviour to family members,"Tends to sit close to or in contact with a
+member of the household when that individual is sitting down.",0,2,2,4
+attachment behaviour to family members,"Tends to nudge, nuzzle, or paw a member of the household for attention when that individual is sitting down.",2,2,2,2
+attachment behaviour to family members,Becomes agitated when a member of the household shows affection for another dog or animal.,0,,0,0
+attachment behaviour to family members,Tends to follow a member of household from room to room about the house.,1,2,1,3
+vigilant aggression towards family dogs,"When approached at a favorite
+resting/sleeping place by another (familiar) household dog.",0,,,
+vigilant aggression towards family dogs,Towards another (familiar) dog in your household.,0,,,
+resource guarding-related aggression towards family dogs,"When approached while playing with/chewing a favorite toy, bone, object, etc., by another (familiar) household dog.",0,,,
+resource guarding-related aggression towards family dogs,When approached while eating by another (familiar) household dog.,0,,,

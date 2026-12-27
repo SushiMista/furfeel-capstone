@@ -1,0 +1,42 @@
+{
+  "calibration": {
+    "rest_hr_bpm_small": [
+      65.0,
+      5.0
+    ],
+    "rest_rr_brpm_small": [
+      17.2,
+      2.2
+    ],
+    "senior_hr_factor": 1.08,
+    "sleep_hr_factor": 0.95,
+    "sleep_rr_factor": 0.82,
+    "awake_rmssd_ms": [
+      265.0,
+      0.3
+    ],
+    "sdnn_to_rmssd": [
+      0.75,
+      0.95
+    ],
+    "sleep_hrv_factor": 1.5,
+    "stress_hr_coef": 0.75,
+    "stress_rmssd_coef": 0.9,
+    "stress_sdnn_coef": 0.7
+  },
+  "sensor": {
+    "hr_sd": [
+      2.0,
+      6.0
+    ],
+    "prv_bias": 0.06,
+    "prv_sd": [
+      0.1,
+      0.3
+    ],
+    "rr_sd": [
+      1.0,
+      4.0
+    ]
+  }
+}

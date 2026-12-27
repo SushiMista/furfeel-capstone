@@ -1,0 +1,17 @@
+dog_name,breed,sex,age_years,weight_kg,size_class,brachycephalic,temperament,indoor_aircon,baseline_heart_rate_bpm,baseline_respiratory_rate_bpm,baseline_hrv_rmssd_ms,baseline_hrv_sdnn_ms,device_code,data_source
+Choco,Shih Tzu,M,4,6.2,small,True,neutral,True,116,24,90,96,FURFEEL-SYN-001,synthetic
+Snow,Shih Tzu,F,7,5.4,small,True,calm,False,118,26,109,135,FURFEEL-SYN-002,synthetic
+Kimchi,Shih Tzu,F,2,4.9,small,True,anxious,True,124,26,75,87,FURFEEL-SYN-003,synthetic
+Peanut,Pomeranian,M,3,2.8,small,False,anxious,False,127,24,68,83,FURFEEL-SYN-004,synthetic
+Coco,Pomeranian,F,6,3.1,small,False,neutral,True,119,22,83,93,FURFEEL-SYN-005,synthetic
+Tofu,Chihuahua,M,5,2.3,small,False,anxious,False,113,22,98,124,FURFEEL-SYN-006,synthetic
+Yumi,Chihuahua,F,9,2.6,small,False,neutral,False,113,23,82,107,FURFEEL-SYN-007,synthetic
+Biscuit,Toy Poodle,M,3,3.4,small,False,neutral,True,121,20,110,128,FURFEEL-SYN-008,synthetic
+Nala,Maltese,F,4,3.2,small,False,calm,False,116,24,56,72,FURFEEL-SYN-009,synthetic
+Pepper,Pug,M,5,8.1,small,True,calm,False,124,24,78,102,FURFEEL-SYN-010,synthetic
+Lucky,Pug,M,8,8.7,small,True,neutral,True,116,25,65,83,FURFEEL-SYN-011,synthetic
+Ollie,Miniature Dachshund,M,6,5.0,small,False,neutral,False,110,21,67,74,FURFEEL-SYN-012,synthetic
+Sushi,Yorkshire Terrier,F,2,2.9,small,False,anxious,True,119,22,78,97,FURFEEL-SYN-013,synthetic
+Brownie,Aspin (small mix),F,4,7.5,small,False,calm,False,118,23,87,110,FURFEEL-SYN-014,synthetic
+Bantay,Jack Russell Terrier,M,3,6.8,small,False,neutral,False,111,23,81,90,FURFEEL-SYN-015,synthetic
+Mimi,French Bulldog,F,5,9.6,small,True,anxious,True,128,24,64,78,FURFEEL-SYN-016,synthetic

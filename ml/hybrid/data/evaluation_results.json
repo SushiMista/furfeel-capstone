@@ -1,0 +1,65 @@
+{
+  "rule-v1": {
+    "accuracy": 0.448,
+    "macro_f1": 0.296,
+    "real_rows_predicted_calm": 0.948
+  },
+  "RF without HRV": {
+    "accuracy": 0.805,
+    "macro_f1": 0.578,
+    "real_rows_predicted_calm": 0.991
+  },
+  "RF with HRV": {
+    "accuracy": 0.805,
+    "macro_f1": 0.577,
+    "real_rows_predicted_calm": 0.974
+  },
+  "RF physiology only (HR+HRV)": {
+    "accuracy": 0.752,
+    "macro_f1": 0.476,
+    "real_rows_predicted_calm": 0.936
+  },
+  "external_shimamura": {
+    "by_phase": [
+      {
+        "phase": "DARA",
+        "windows": 45,
+        "mean_p_stress": 0.823,
+        "pct_not_calm": 0.822
+      },
+      {
+        "phase": "POST",
+        "windows": 118,
+        "mean_p_stress": 0.257,
+        "pct_not_calm": 0.186
+      },
+      {
+        "phase": "PRE",
+        "windows": 124,
+        "mean_p_stress": 0.181,
+        "pct_not_calm": 0.105
+      }
+    ],
+    "auc_session_vs_before": 0.949,
+    "cortisol_spearman_rho": -0.76,
+    "cortisol_p": 0.0,
+    "cortisol_n": 15
+  },
+  "feature_importance": {
+    "hr_ratio": 0.218,
+    "rr_ratio": 0.12,
+    "heart_rate_bpm": 0.101,
+    "ambient_temperature_c": 0.096,
+    "rmssd_ratio": 0.088,
+    "humidity_percent": 0.075,
+    "motion_activity": 0.071,
+    "respiratory_rate_bpm": 0.068,
+    "hrv_rmssd_ms": 0.051,
+    "hrv_sdnn_ms": 0.045,
+    "sdnn_rmssd": 0.039,
+    "pos_standing": 0.008,
+    "pos_moving": 0.007,
+    "pos_lying": 0.006,
+    "pos_sitting": 0.004
+  }
+}
