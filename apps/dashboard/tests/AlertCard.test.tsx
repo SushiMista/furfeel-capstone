@@ -3,7 +3,26 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { AlertCard } from "../src/components/AlertCard.tsx";
-import type { Alert } from "../../../packages/shared/types/index.ts";
+import type { Alert, Dog } from "../../../packages/shared/types/index.ts";
+
+vi.mock("../src/lib/supabaseClient.ts", () => ({ supabase: {} }));
+
+function dog(overrides: Partial<Dog> = {}): Dog {
+  return {
+    id: "dog-1",
+    owner_user_id: "u1",
+    clinic_id: null,
+    name: "Joshua Valderama",
+    breed: "Aspin",
+    birthdate: `${new Date().getFullYear() - 8}-01-01`,
+    sex: "male",
+    weight_kg: 10,
+    notes: null,
+    photo_path: null,
+    created_at: "2026-07-01T00:00:00Z",
+    ...overrides,
+  };
+}
 
 function alert(overrides: Partial<Alert> = {}): Alert {
   return {
@@ -63,7 +82,22 @@ describe("AlertCard", () => {
     expect(screen.getByText("Open dog")).toBeInTheDocument();
     expect(screen.getByText("Check collar")).toBeInTheDocument();
     expect(screen.getByText("Device stopped sending data")).toBeInTheDocument();
-    expect(screen.getByText(/FURFEEL-DEV-0002 · Last seen 2026-08-22 17:16 UTC/)).toBeInTheDocument();
+    expect(screen.getByText(/FURFEEL-DEV-0002 · Last seen Aug 22, 2026, 5:16 PM UTC/)).toBeInTheDocument();
+  });
+
+  it("shows whose alert it is, leaving out anything not on record", () => {
+    const card = (who: Dog) => (
+      <MemoryRouter>
+        <AlertCard alert={alert()} dog={who} />
+      </MemoryRouter>
+    );
+    const { rerender } = render(card(dog()));
+    expect(screen.getByText("Joshua Valderama")).toBeInTheDocument();
+    expect(screen.getByText("Aspin · Male · 8 years old · 10 kg")).toBeInTheDocument();
+    expect(screen.getByText("High")).toBeInTheDocument();
+
+    rerender(card(dog({ breed: "Unknown", sex: "unknown", birthdate: null })));
+    expect(screen.getByText("10 kg")).toBeInTheDocument();
   });
 
   it("collapses repeats behind a toggle", async () => {

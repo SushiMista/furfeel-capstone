@@ -50,7 +50,8 @@ const char* DEVICE_KEY = "014561cd2c1ab0f56a5e5c3ee0814122a868837f45ec441e";
 const char* FUNCTION_URL =
     "https://kkbumkjvltlrggfefnkp.supabase.co/functions/v1/telemetry-intake";
 
-const unsigned long SEND_INTERVAL_MS = 2000;
+// docs/07. The sensors cannot be read during an upload (about 3 s), so do not send more often.
+const unsigned long SEND_INTERVAL_MS = 10000;
 
 //================ DHT22 ===================
 
@@ -71,7 +72,9 @@ const int INHALE_THRESHOLD = 30;        // Raw ADC units above baseline to regis
 const int EXHALE_THRESHOLD = 12;        // Hysteresis release threshold
 
 bool readyForNextBreath = true;
-int breathCount = 0;
+unsigned long lastBreathMs = 0;         // 0 = no breath felt since the last upload
+float breathGapSum = 0;                 // Gaps between those breaths, in ms
+float breathGapSquares = 0;
 int respiratoryRate = 0;
 
 //================ MPU9250 =================
@@ -155,7 +158,6 @@ bool fingerDetected = false;
 unsigned long lastSendMs = 0;
 unsigned long lastPrint = 0;
 unsigned long lastDHT = 0;
-unsigned long lastRespiration = 0;
 
 float temperature = NAN;
 
@@ -170,6 +172,7 @@ void handleWifiSetup();
 void syncTime();
 void updateHeartRate();
 void updateRespiration();
+void finishRespiratoryRate();
 void printReadings();
 void capturePostureWindow();
 void updateBatteryAndDisplay();
@@ -317,12 +320,11 @@ void setup() {
     if (max30102Ready) {
         // Canine configuration:
         // ledMode: 2 (Red + IR)
-        // sampleAverage: 8 (reduced high-frequency noise from fur/motion)
-        // ledMode: 2
-        // sampleRate: 100 Hz (sufficient for canine HR 40-300 BPM)
+        // sampleAverage: 4, sampleRate: 400 Hz. Together they give 100 readings a second,
+        // the speed checkForBeat() is built for. Slower settings filter out real heartbeats.
         // pulseWidth: 411 µs (18-bit ADC resolution for maximum sensitivity)
         // adcRange: 4096 (7.81 pA/LSB)
-        particleSensor.setup(MAX_LED_CURRENT, 8, 2, 100, 411, 4096);
+        particleSensor.setup(MAX_LED_CURRENT, 4, 2, 400, 411, 4096);
         particleSensor.setPulseAmplitudeRed(MAX_LED_CURRENT);
         particleSensor.setPulseAmplitudeIR(MAX_LED_CURRENT);
         particleSensor.setPulseAmplitudeGreen(0);
@@ -340,8 +342,6 @@ void setup() {
     } else {
         startBLE();
     }
-
-    lastRespiration = millis();
 
     Serial.println("FurFeel Ready");
 
@@ -380,9 +380,10 @@ void loop() {
         printReadings();
     }
 
-    // Attempt telemetry upload every 2 seconds
+    // Attempt telemetry upload every 10 seconds
     if (millis() - lastSendMs >= SEND_INTERVAL_MS) {
         lastSendMs = millis();
+        finishRespiratoryRate();
         sendTelemetry();
     }
 }
@@ -639,7 +640,13 @@ void updateRespiration() {
 
     // Inhale: ribcage expands beyond resting curve
     if (excursion >= INHALE_THRESHOLD && readyForNextBreath) {
-        breathCount++;
+        unsigned long now = millis();
+        if (lastBreathMs != 0) {
+            float gap = now - lastBreathMs;
+            breathGapSum += gap;
+            breathGapSquares += gap * gap;
+        }
+        lastBreathMs = now;
         readyForNextBreath = false;
     }
 
@@ -647,12 +654,17 @@ void updateRespiration() {
     if (excursion <= EXHALE_THRESHOLD) {
         readyForNextBreath = true;
     }
+}
 
-    if (millis() - lastRespiration >= 10000) {
-        respiratoryRate = breathCount * 6;
-        breathCount = 0;
-        lastRespiration = millis();
-    }
+// Runs just before each upload. Breaths during an upload are missed, so counting breaths reads too low.
+// The time between the breaths that were felt does not. A moving dog adds false breaths, which only
+// make gaps shorter, so longer gaps count for more. One breath has no gap to time: 0 = no reading.
+void finishRespiratoryRate() {
+    respiratoryRate = breathGapSum > 0 ? lround(60000.0 * breathGapSum / breathGapSquares) : 0;
+
+    lastBreathMs = 0;
+    breathGapSum = 0;
+    breathGapSquares = 0;
 }
 
 //================ WIFI =====================
@@ -854,6 +866,16 @@ void printReadings() {
     if (beatAvg > 0) {
         Serial.print(beatAvg, 0);
         Serial.println(" BPM");
+    } else {
+        Serial.println("Unavailable");
+    }
+
+    // Raw light reading, to see whether the heart sensor touches skin. It tops out at 262143.
+    Serial.print("Heart Sensor Light: ");
+    if (max30102Ready) {
+        Serial.print(irValue);
+        Serial.println(!fingerDetected ? " (no skin contact)" :
+                       irValue >= 260000 ? " (too bright, lower MAX_LED_CURRENT)" : " (contact)");
     } else {
         Serial.println("Unavailable");
     }

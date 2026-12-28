@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { AlertFeed } from "../src/components/AlertFeed.tsx";
 import { attentionSummary } from "../src/components/NeedsAttentionList.tsx";
-import type { Alert } from "../../../packages/shared/types/index.ts";
+import type { Alert, Dog } from "../../../packages/shared/types/index.ts";
 import type { ClinicBoardRow } from "../src/lib/queries.ts";
 
 vi.mock("../src/lib/supabaseClient.ts", () => ({ supabase: {} }));
@@ -24,16 +24,18 @@ const alert = (id: string, created_at: string): Alert => ({
 describe("Overview panels", () => {
   it("folds repeats into one row and acknowledges them together", async () => {
     const onAck = vi.fn().mockResolvedValue(undefined);
+    const bochi = { id: "dog-1", name: "Bochi", breed: "Aspin", sex: "female", photo_path: null } as Dog;
     render(
       <MemoryRouter>
         <AlertFeed
           alerts={[alert("a2", "2026-07-10T02:00:00Z"), alert("a1", "2026-07-10T01:00:00Z")]}
-          dogNames={new Map([["dog-1", "Bochi"]])}
+          dogsById={new Map([[bochi.id, bochi]])}
           onAcknowledge={onAck}
         />
       </MemoryRouter>,
     );
     expect(screen.getByText(/2× in a row/)).toBeInTheDocument();
+    expect(screen.getByText("Aspin · Female")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Acknowledge .* for Bochi/ }));
     await waitFor(() => expect(onAck).toHaveBeenCalledTimes(2));
   });

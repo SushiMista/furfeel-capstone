@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/models.dart';
+import '../util/errors.dart';
 import 'audit_service.dart';
 
 /// Cancels the Realtime subscription created by [FurFeelRepository.subscribeToDog].
@@ -864,6 +865,9 @@ class SupabaseFurFeelRepository implements FurFeelRepository {
   Future<void> changePassword(String newPassword) async {
     try {
       await _client.auth.updateUser(UserAttributes(password: newPassword));
+    } on AuthRetryableFetchException catch (e) {
+      // No connection. The raw message is sockets and addresses.
+      throw FurFeelDataException(actionErrorMessage(e.message, 'That change'));
     } on AuthException catch (e) {
       throw FurFeelDataException(e.message);
     }

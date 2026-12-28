@@ -5,7 +5,7 @@ import { useCurrentRole } from "./lib/useCurrentRole.ts";
 import { AppShell } from "./components/AppShell.tsx";
 import { ToastProvider } from "./components/ui/toast.tsx";
 import { CardSkeleton } from "./components/ui/skeleton.tsx";
-import { Login } from "./pages/login/Login.tsx";
+import { Login, ResetPassword } from "./pages/login/Login.tsx";
 import { Overview } from "./pages/overview/Overview.tsx";
 import { MonitoringBoard } from "./pages/monitoring_board/MonitoringBoard.tsx";
 import { DogDetail } from "./pages/dog_detail/DogDetail.tsx";
@@ -16,6 +16,12 @@ import { Reports } from "./pages/reports/Reports.tsx";
 import { Admin } from "./pages/admin/Admin.tsx";
 import { PatientIntake } from "./pages/intake/PatientIntake.tsx";
 import { DogManagement } from "./pages/dogs/DogManagement.tsx";
+
+// Emailed links return to the site root with their result after the "#". One for a new
+// password, or one that has expired, opens the reset page; supabase-js reads the "#" itself.
+if (/type=recovery|error_code=otp_expired/.test(window.location.hash)) {
+  window.history.replaceState(null, "", `/reset-password${window.location.hash}`);
+}
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { session, loading: authLoading } = useAuth();
@@ -68,6 +74,18 @@ export function App() {
                 <Navigate to="/" replace />
               ) : (
                 <Login />
+              )
+            }
+          />
+          <Route
+            path="/reset-password"
+            element={
+              loading ? (
+                <div className="p-8">
+                  <CardSkeleton />
+                </div>
+              ) : (
+                <ResetPassword session={session} />
               )
             }
           />

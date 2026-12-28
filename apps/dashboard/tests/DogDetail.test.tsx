@@ -83,11 +83,11 @@ describe("DogDetail section tabs (docs/05 information architecture)", () => {
     expect(screen.getAllByText(/Biscuit is showing high stress/)).toHaveLength(2);
   });
 
-  it("offers Messages instead of Thresholds and Vet review", async () => {
+  it("offers Messages and Vet review, but not Thresholds", async () => {
     renderPage();
 
     expect(await screen.findByRole("tab", { name: "Messages" })).toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "Thresholds" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: "Vet review" })).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Vet review" })).toBeInTheDocument();
   });
 });

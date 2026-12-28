@@ -3,10 +3,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   acknowledgeAlert,
   acknowledgeAlerts,
+  fetchAlertsSince,
+  fetchClassificationsSince,
   fetchClinicBoardSummary,
   fetchClinicStressDailySummary,
   fetchDogs,
   fetchMonitoringBoardRowForDog,
+  fetchTelemetrySince,
   sortBoardRows,
 } from "../src/lib/queries.ts";
 import type { Dog } from "../../../packages/shared/types/index.ts";
@@ -359,5 +362,126 @@ describe("acknowledgeAlerts (bulk, step 16)", () => {
     expect(calls.eq).toEqual(["status", "open"]);
     expect((calls.update![0] as { acknowledged_by: string }).acknowledged_by).toBe("user-1");
     expect(updated).toHaveLength(1);
+  });
+});
+
+type Row = Record<string, string>;
+
+/** Answers like the real API: filters, sorts, and never sends more than `cap` rows.
+ * Rows that tie on every sort column come back in a different order each time. */
+function cappedTable(rows: Row[], cap = 1000) {
+  const starts: string[] = [];
+  const client = {
+    from: () => {
+      let found = [...rows];
+      const sortBy: string[] = [];
+      let end = cap;
+      const filter = (keep: (row: Row) => boolean) => {
+        found = found.filter(keep);
+        return chain;
+      };
+      const chain = {
+        select: () => chain,
+        eq: (column: string, value: string) => filter((r) => r[column] === value),
+        gte: (column: string, value: string) => {
+          starts.push(value);
+          return filter((r) => r[column] >= value);
+        },
+        lt: (column: string, value: string) => filter((r) => r[column] < value),
+        order: (column: string) => {
+          sortBy.push(column);
+          return chain;
+        },
+        limit: (count: number) => {
+          end = Math.min(count, cap);
+          return chain;
+        },
+        then: (done: (v: { data: Row[]; error: null }) => unknown) => {
+          if (starts.length % 2 === 0) found.reverse();
+          found.sort((a, b) => {
+            const column = sortBy.find((c) => a[c] !== b[c]);
+            return column === undefined ? 0 : a[column] < b[column] ? -1 : 1;
+          });
+          return Promise.resolve({ data: found.slice(0, end), error: null }).then(done);
+        },
+      };
+      return chain;
+    },
+  };
+  return { client: client as unknown as SupabaseClient, starts };
+}
+
+describe.each([
+  ["fetchTelemetrySince", fetchTelemetrySince, "captured_at"],
+  ["fetchClassificationsSince", fetchClassificationsSince, "created_at"],
+  ["fetchAlertsSince", fetchAlertsSince, "created_at"],
+] as const)("%s", (_name, fetchSince, timeColumn) => {
+  const SINCE = "2026-10-24T16:00:00.000Z";
+  const UNTIL = "2026-11-06T16:00:00.000Z";
+  // Seven rows share each timestamp, so page ends fall in the middle of a tie.
+  const rows = (count: number): Row[] =>
+    Array.from({ length: count }, (_, i) => ({
+      id: `row-${(i * 7919) % 100_003}`,
+      dog_id: "dog-1",
+      [timeColumn]: new Date(Date.parse(SINCE) + Math.floor(i / 7) * 1000).toISOString(),
+    }));
+
+  it.each([
+    ["none", 0, 1000],
+    ["part of a page", 60, 1000],
+    ["exactly full pages", 2000, 1000],
+    ["a part page at the end", 2580, 1000],
+    ["a server that sends less than was asked for", 750, 300],
+  ])("returns every row once, oldest first: %s", async (_case, count, cap) => {
+    const all = rows(count);
+    const { client } = cappedTable(all, cap);
+    const got = (await fetchSince(client, "dog-1", SINCE)) as unknown as Row[];
+    expect(got).toHaveLength(count);
+    expect(new Set(got.map((r) => r.id)).size).toBe(count);
+    const times = got.map((r) => r[timeColumn]);
+    expect(times).toEqual([...times].sort());
+  });
+
+  it("starts each page where the last one ended, so none gets slower than the first", async () => {
+    const all = rows(2580);
+    const { client, starts } = cappedTable(all);
+    await fetchSince(client, "dog-1", SINCE);
+    expect(starts).toEqual([SINCE, all[999][timeColumn], all[1993][timeColumn]]);
+  });
+
+  it("starts at since and stops before until, for that dog only", async () => {
+    const at = (id: string, time: string, dog = "dog-1"): Row => ({
+      id,
+      dog_id: dog,
+      [timeColumn]: time,
+    });
+    const { client } = cappedTable([
+      at("before", "2026-10-24T15:59:59.999Z"),
+      at("first", SINCE),
+      at("other-dog", "2026-11-01T00:00:00.000Z", "dog-2"),
+      at("last", "2026-11-06T15:59:59.999Z"),
+      at("next-day", UNTIL),
+    ]);
+    const ids = async (until?: string) =>
+      (await fetchSince(client, "dog-1", SINCE, until)).map((r) => r.id);
+    expect(await ids(UNTIL)).toEqual(["first", "last"]);
+    expect(await ids()).toEqual(["first", "last", "next-day"]);
+  });
+
+  it("fails as a whole when a later page fails, instead of returning part of the rows", async () => {
+    const { client, starts } = cappedTable(rows(2580));
+    const from = client.from.bind(client);
+    client.from = ((table: string) => {
+      if (starts.length === 0) return from(table);
+      const failing: Record<string, unknown> = {
+        then: (done: (v: unknown) => unknown) =>
+          Promise.resolve({ data: null, error: new Error("connection lost") }).then(done),
+      };
+      for (const step of ["select", "eq", "gte", "lt", "order", "limit"]) {
+        failing[step] = () => failing;
+      }
+      return failing;
+    }) as unknown as typeof client.from;
+    await expect(fetchSince(client, "dog-1", SINCE)).rejects.toThrow("connection lost");
   });
 });

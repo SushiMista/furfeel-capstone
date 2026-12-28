@@ -26,7 +26,7 @@ export function DogPhoto({ dog, className }: { dog: Dog; className: string }) {
   return url ? (
     <img src={url} alt="" className={cn("shrink-0 object-cover", className)} />
   ) : (
-    <div className={cn("flex shrink-0 items-center justify-center text-white", dogTint(dog.id), className)}>
+    <div className={cn("flex shrink-0 items-center justify-center text-brand", dogTint(dog.id), className)}>
       <PawPrint size="55%" aria-hidden="true" />
     </div>
   );

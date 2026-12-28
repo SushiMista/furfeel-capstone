@@ -9,6 +9,7 @@ import {
   fetchDailyStressSummary,
   type DailyStressSummaryRow,
 } from "../lib/queries.ts";
+import { dayKey, type DayRange } from "../lib/report.ts";
 import { dayLevel, dayWord } from "../lib/stressDay.ts";
 import { cn } from "../lib/cn.ts";
 import type { Alert, StressLevel } from "../../../../packages/shared/types/index.ts";
@@ -22,16 +23,25 @@ const LEVEL_CLASS: Record<StressLevel, string> = {
   high: "bg-high-soft text-high-fg",
 };
 
-const dayKey = (date: Date) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+interface StressCalendarProps {
+  dogId: string;
+  /** Chosen dates: the calendar opens on the last one and underlines them all. */
+  range?: DayRange;
+}
 
-export function StressCalendar({ dogId }: { dogId: string }) {
+/** Starts over on a new range. Until then the month arrows are free to leave it. */
+export function StressCalendar(props: StressCalendarProps) {
+  return <Calendar key={`${props.range?.from} ${props.range?.to}`} {...props} />;
+}
+
+function Calendar({ dogId, range }: StressCalendarProps) {
   const today = new Date();
-  const [month, setMonth] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
+  const openOn = range?.to ?? dayKey(today);
+  const [month, setMonth] = useState(new Date(`${openOn.slice(0, 7)}-01T00:00:00`));
   const [days, setDays] = useState<DailyStressSummaryRow[]>([]);
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [failed, setFailed] = useState(false);
-  const [selected, setSelected] = useState(dayKey(today));
+  const [selected, setSelected] = useState(openOn);
 
   useEffect(() => {
     let cancelled = false;
@@ -122,19 +132,21 @@ export function StressCalendar({ dogId }: { dogId: string }) {
               const key = dayKey(date);
               const level = dayLevel(byDay.get(key));
               const future = date > today;
+              const inRange = range !== undefined && key >= range.from && key <= range.to;
               return (
                 <button
                   key={key}
                   type="button"
                   disabled={future}
                   aria-pressed={selected === key}
-                  aria-label={`${date.toLocaleDateString(undefined, { month: "long", day: "numeric" })}: ${describe(key)}`}
+                  aria-label={`${date.toLocaleDateString(undefined, { month: "long", day: "numeric" })}: ${describe(key)}${inRange ? ", in this report" : ""}`}
                   onClick={() => setSelected(key)}
                   className={cn(
                     "relative h-8 rounded-md text-xs font-medium disabled:text-ink-muted/40",
                     level ? LEVEL_CLASS[level] : "text-ink-muted hover:bg-surface-alt",
                     key === dayKey(today) && "ring-1 ring-ink",
                     selected === key && "ring-2 ring-brand",
+                    inRange && "underline decoration-2 underline-offset-4",
                   )}
                 >
                   {i + 1}
@@ -156,6 +168,9 @@ export function StressCalendar({ dogId }: { dogId: string }) {
             })}
             : {describe(selected)}
           </p>
+          {range && (
+            <p className="m-0 text-xs text-ink-muted">Underlined days are in this report.</p>
+          )}
         </>
       )}
     </div>

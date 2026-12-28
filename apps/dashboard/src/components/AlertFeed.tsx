@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { AlertTriangle, BatteryLow, Check, Info, TrendingUp, WifiOff, type LucideIcon } from "lucide-react";
-import type { Alert } from "../../../../packages/shared/types/index.ts";
+import type { Alert, Dog } from "../../../../packages/shared/types/index.ts";
 import { alertDetails, alertHeadline, groupAlerts } from "../lib/alertCopy.ts";
 import { cn } from "../lib/cn.ts";
+import { dogProfileLine } from "../lib/dogAge.ts";
 import { formatPhilippineTime, timeAgo } from "../lib/time.ts";
+import { DogPhoto } from "./DogPhoto.tsx";
 import { EmptyState } from "./ui/empty-state.tsx";
 
 interface Tone {
@@ -32,13 +34,14 @@ const NEW_MS = 15 * 60 * 1000;
 function FeedItem({
   alert,
   earlier,
-  dogName,
+  dog,
   onAcknowledge,
 }: {
   alert: Alert;
   /** Older repeats folded into this row; acknowledged together with it. */
   earlier: Alert[];
-  dogName?: string;
+  /** Undefined for a dog the viewer can't see: the row leads with the icon. */
+  dog?: Dog;
   onAcknowledge?: (alert: Alert) => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
@@ -60,25 +63,37 @@ function FeedItem({
 
   return (
     <li className="flex items-center gap-3 py-3 first:pt-1 last:pb-1">
-      <span className={cn("mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md", tone.tile)}>
-        <Icon size={17} strokeWidth={2} aria-hidden="true" />
-        <span className="sr-only">{tone.label}</span>
+      <span className="relative shrink-0">
+        {dog && <DogPhoto dog={dog} className="h-10 w-10 rounded-full" />}
+        <span
+          className={cn(
+            "flex items-center justify-center rounded-full",
+            dog ? "absolute -bottom-1 -right-1 h-5 w-5 ring-2 ring-surface" : "h-10 w-10",
+            tone.tile,
+          )}
+        >
+          <Icon size={dog ? 11 : 17} strokeWidth={dog ? 2.5 : 2} aria-hidden="true" />
+          <span className="sr-only">{tone.label}</span>
+        </span>
       </span>
 
       <Link
         to={`/dogs/${alert.dog_id}`}
         className="group min-w-0 flex-1 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
       >
-        <p className="m-0 flex items-center gap-1.5 text-sm text-ink">
-          <span className="truncate font-bold group-hover:text-brand-strong">{dogName ?? headline}</span>
-          {isNew && (
-            <span className="shrink-0 rounded-pill bg-brand px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-surface">
-              New
-            </span>
-          )}
+        <p className="m-0 flex flex-wrap items-center gap-x-2 text-sm text-ink">
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate font-bold group-hover:text-brand-strong">{dog?.name ?? headline}</span>
+            {isNew && (
+              <span className="shrink-0 rounded-pill bg-brand px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-surface">
+                New
+              </span>
+            )}
+          </span>
+          {dog && <span className="truncate text-xs text-ink-muted">{dogProfileLine(dog)}</span>}
         </p>
-        {dogName && <p className="m-0 truncate text-sm font-medium text-ink">{headline}</p>}
-        <p className="m-0 mt-0.5 truncate text-xs text-ink-muted">
+        {dog && <p className="m-0 truncate text-sm font-medium text-ink">{headline}</p>}
+        <p className="m-0 mt-0.5 break-words text-xs text-ink-muted">
           <time dateTime={alert.created_at} title={formatPhilippineTime(alert.created_at)}>
             {timeAgo(alert.created_at)}
           </time>
@@ -92,7 +107,7 @@ function FeedItem({
           type="button"
           onClick={acknowledge}
           disabled={busy}
-          aria-label={`Acknowledge ${headline}${dogName ? ` for ${dogName}` : ""}`}
+          aria-label={`Acknowledge ${headline}${dog ? ` for ${dog.name}` : ""}`}
           title="Acknowledge"
           className={cn(
             "flex h-9 min-w-9 shrink-0 items-center justify-center gap-1.5 rounded-md border border-hairline bg-surface px-2.5 text-xs font-semibold text-ink",
@@ -113,12 +128,12 @@ function FeedItem({
  * one tap to acknowledge, the rest of the queue one link away. */
 export function AlertFeed({
   alerts,
-  dogNames,
+  dogsById,
   limit = 5,
   onAcknowledge,
 }: {
   alerts: Alert[];
-  dogNames: Map<string, string>;
+  dogsById: Map<string, Dog>;
   limit?: number;
   onAcknowledge?: (alert: Alert) => Promise<void>;
 }) {
@@ -138,7 +153,7 @@ export function AlertFeed({
             key={latest.id}
             alert={latest}
             earlier={earlier}
-            dogName={dogNames.get(latest.dog_id)}
+            dog={dogsById.get(latest.dog_id)}
             onAcknowledge={onAcknowledge}
           />
         ))}

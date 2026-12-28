@@ -20,6 +20,7 @@ tags: [furfeel, security, privacy]
 ## Baseline Controls
 - Password hashing.
 - Role-based access.
+- **Functions that run with full rights** (`security definer`) check the caller themselves. Revoke `execute` from `public` and `anon`, and compare roles with `is distinct from`, never `!=`: someone who is not signed in has a NULL role, and `!=` lets NULL through.
 - Authenticated API requests.
 - HTTPS for data transfer.
 - Input validation.

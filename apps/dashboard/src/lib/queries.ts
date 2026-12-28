@@ -609,49 +609,73 @@ export async function addVetNote(
   return data as unknown as VetNote;
 }
 
+const PAGE_ROWS = 1000;
+
+/** Every row of one dog's `table` from `sinceIso` up to, not including, `untilIso`,
+ * oldest first. The API silently cuts each response at max_rows (supabase/config.toml),
+ * so ask again until a page adds nothing or is shorter than the first. Each page starts
+ * at the last row's time, not at an offset, which would read every skipped row again.
+ * `id` breaks ties, or rows sharing a timestamp could swap between pages. */
+async function fetchAllSince<T extends { id: string }>(
+  client: SupabaseClient,
+  table: string,
+  columns: string,
+  timeColumn: keyof T & string,
+  dogId: string,
+  sinceIso: string,
+  untilIso?: string,
+): Promise<T[]> {
+  const rows: T[] = [];
+  let from = sinceIso;
+  let firstPage = 0;
+  // ponytail: one page at a time, 22 requests for a full day of wear; past that, use a summary function in the database.
+  for (;;) {
+    let query = client.from(table).select(columns).eq("dog_id", dogId).gte(timeColumn, from);
+    if (untilIso) query = query.lt(timeColumn, untilIso);
+    const { data, error } = await query
+      .order(timeColumn, { ascending: true })
+      .order("id", { ascending: true })
+      .limit(PAGE_ROWS);
+    if (error) throw error;
+    const page = (data ?? []) as unknown as T[];
+    const last = rows[rows.length - 1];
+    const fresh = page.slice(page.findIndex((row) => row.id === last?.id) + 1); // drop the repeats
+    rows.push(...fresh);
+    firstPage ||= page.length;
+    if (fresh.length === 0 || page.length < firstPage) return rows;
+    from = String(fresh[fresh.length - 1][timeColumn]);
+  }
+}
+
 export async function fetchTelemetrySince(
   client: SupabaseClient,
   dogId: string,
   sinceIso: string,
+  untilIso?: string,
 ): Promise<TelemetryReading[]> {
-  const { data, error } = await client
-    .from("telemetry_readings")
-    .select(READING_COLUMNS)
-    .eq("dog_id", dogId)
-    .gte("captured_at", sinceIso)
-    .order("captured_at", { ascending: true });
-  if (error) throw error;
-  return (data ?? []) as unknown as TelemetryReading[];
+  return fetchAllSince<TelemetryReading>(
+    client, "telemetry_readings", READING_COLUMNS, "captured_at", dogId, sinceIso, untilIso,
+  );
 }
 
 export async function fetchClassificationsSince(
   client: SupabaseClient,
   dogId: string,
   sinceIso: string,
+  untilIso?: string,
 ): Promise<StressClassification[]> {
-  const { data, error } = await client
-    .from("stress_classifications")
-    .select(CLASSIFICATION_COLUMNS)
-    .eq("dog_id", dogId)
-    .gte("created_at", sinceIso)
-    .order("created_at", { ascending: true });
-  if (error) throw error;
-  return (data ?? []) as unknown as StressClassification[];
+  return fetchAllSince<StressClassification>(
+    client, "stress_classifications", CLASSIFICATION_COLUMNS, "created_at", dogId, sinceIso, untilIso,
+  );
 }
 
 export async function fetchAlertsSince(
   client: SupabaseClient,
   dogId: string,
   sinceIso: string,
+  untilIso?: string,
 ): Promise<Alert[]> {
-  const { data, error } = await client
-    .from("alerts")
-    .select(ALERT_COLUMNS)
-    .eq("dog_id", dogId)
-    .gte("created_at", sinceIso)
-    .order("created_at", { ascending: true });
-  if (error) throw error;
-  return (data ?? []) as unknown as Alert[];
+  return fetchAllSince<Alert>(client, "alerts", ALERT_COLUMNS, "created_at", dogId, sinceIso, untilIso);
 }
 
 // =========================================================================

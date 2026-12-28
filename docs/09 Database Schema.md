@@ -340,7 +340,7 @@ Enable RLS on every table. Policy intent (implement as Supabase policies):
 - **audit_logs:** append-only; admin/clinic-scoped reads as above.
 - **bug_reports:** authenticated insert; own read for users; admin triage.
 
-Helper: a SQL function `is_clinic_member(dog_id uuid)` returning boolean simplifies policies. Telemetry ingestion uses the **service role key** inside the Edge Function, which bypasses RLS by design — never expose that key to clients.
+Helper: a SQL function `is_clinic_member(dog_id uuid)` returning boolean simplifies policies. On tables that grow with every reading, use `dog_id in (select readable_dog_ids())` instead: a query works that list out once, not once per row (ADR-028). Telemetry ingestion uses the **service role key** inside the Edge Function, which bypasses RLS by design — never expose that key to clients.
 
 ## Indexes
 

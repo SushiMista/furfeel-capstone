@@ -74,6 +74,12 @@
     break-inside: avoid;
   }
 
+  /* A chart legend keeps its on-screen width. Wider than the paper, it is cut off
+     and the browser shrinks the whole page to fit it. */
+  .print-plain .recharts-legend-wrapper {
+    width: 100% !important;
+  }
+
   /* Chrome/Safari/Firefox all drop background colors on print by default
      (a paper-saving default, not a bug) — without this, the letterhead bar
      and the stress-mix bars print as plain white/unstyled boxes. Scoped to

@@ -20,11 +20,19 @@ export function alertHeadline(type: string): string | null {
   }
 }
 
-/** Small print under the headline. Offline messages keep their stored form
- * because the device code is parsed out of them. */
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Small print under the headline. Offline messages keep their stored 24-hour
+ * form because the mobile app parses it; here the same clock reads as 12-hour,
+ * under the zone label it was stored with. Anything else is returned as is. */
 export function alertDetails(message: string): string {
-  const offline = message.match(/^Device (\S+) stopped sending data \(last seen ([^)]+)\)/i);
-  return offline ? `${offline[1]} · Last seen ${offline[2]}` : message;
+  const offline = message.match(
+    /^Device (\S+) stopped sending data \(last seen (\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01]) ([01]\d|2[0-3]):([0-5]\d) ([^)]+)\)/i,
+  );
+  if (!offline) return message;
+  const [, device, year, month, day, hour, minute, zone] = offline;
+  const time = `${Number(hour) % 12 || 12}:${minute} ${Number(hour) < 12 ? "AM" : "PM"} ${zone}`;
+  return `${device} · Last seen ${MONTHS[Number(month) - 1]} ${Number(day)}, ${year}, ${time}`;
 }
 
 export interface AlertGroup {

@@ -14,7 +14,8 @@ import {
   MapPin,
   MessageSquare,
   Pill,
-    Thermometer,
+  Stethoscope,
+  Thermometer,
   Users,
   Wind,
   type LucideIcon,
@@ -46,6 +47,7 @@ import { StressCalendar } from "../../components/StressCalendar.tsx";
 import { MicroSparkline } from "../../components/MicroSparkline.tsx";
 import { AlertCard } from "../../components/AlertCard.tsx";
 import { VetNotes } from "../../components/VetNotes.tsx";
+import { ConfirmOverridePanel } from "../../components/ConfirmOverridePanel.tsx";
 import { ClinicalInterventionsList } from "../../components/ClinicalInterventionsList.tsx";
 import { ManageDogOwners } from "../../components/ManageDogOwners.tsx";
 import { HarnessBattery } from "../../components/HarnessBattery.tsx";
@@ -81,6 +83,7 @@ const TABS = [
   { id: "alerts", label: "Alert history", icon: BellRing },
   { id: "interventions", label: "Treatments & Meds", icon: Pill },
   { id: "stress", label: "Stress history", icon: BarChart3 },
+  { id: "review", label: "Vet review", icon: Stethoscope },
   { id: "notes", label: "Vet notes", icon: FileText },
   { id: "messages", label: "Messages", icon: MessageSquare },
 ] as const;
@@ -534,7 +537,7 @@ export function DogDetail() {
 
       {/* Sticky Segmented Control Navigation Bar */}
       <div id="dog-sections" className="sticky top-4 z-20 scroll-mt-4 rounded-2xl border border-hairline bg-surface/90 backdrop-blur-md p-1.5 shadow-sm">
-        <div className="flex items-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar" role="tablist">
+        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar" role="tablist">
           {TABS.map((t) => {
             const active = tab === t.id;
             const openCount = t.id === "alerts" ? alerts.filter((a) => a.status === "open").length : 0;
@@ -547,7 +550,7 @@ export function DogDetail() {
                 aria-selected={active}
                 onClick={() => setTab(t.id)}
                 className={cn(
-                  "flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition-all duration-150 shrink-0 select-none border",
+                  "flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition-all duration-150 shrink-0 select-none border",
                   active
                     ? "bg-brand-soft text-brand-strong border-brand/30 shadow-2xs"
                     : "bg-transparent text-ink-muted hover:text-ink hover:bg-surface-alt border-transparent",
@@ -645,6 +648,11 @@ export function DogDetail() {
                 </CardContent>
               </Card>
             </>
+          )}
+
+          {tab === "review" && (
+            // The key drops an unsaved pick when the page moves on to another dog.
+            <ConfirmOverridePanel key={dog.id} dogId={dog.id} latest={level ? latest : null} />
           )}
 
           {tab === "notes" && <VetNotes dogId={dog.id} />}

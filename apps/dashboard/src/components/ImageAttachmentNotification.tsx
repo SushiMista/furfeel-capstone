@@ -24,7 +24,7 @@ export function ImageAttachmentNotification({
   metaText: string;
 }) {
   return (
-    <Attachment orientation="horizontal" className="border-none p-0 bg-transparent shadow-none w-80">
+    <Attachment orientation="horizontal" className="border-none p-0 bg-transparent shadow-none w-80 max-w-[calc(100vw-6rem)]">
       <AttachmentMedia variant="image">
         {imageUrl ? (
           <img src={imageUrl} alt={dogName} className="w-full h-full object-cover" />

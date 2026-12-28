@@ -1,6 +1,7 @@
 import { friendlyError } from "../../lib/errors.ts";
-import { useCallback, useEffect, useState } from "react";
-import { PawPrint, Printer, Search } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
+import { Calendar as CalendarIcon, PawPrint, Printer, Search } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient.ts";
 import {
   fetchAlertsSince,
@@ -10,11 +11,18 @@ import {
   getMediaSignedUrl,
 } from "../../lib/queries.ts";
 import { fetchClinics } from "../../lib/adminQueries.ts";
+import { alertDetails, alertHeadline } from "../../lib/alertCopy.ts";
 import {
   buildDogReport,
   buildHighlights,
+  dayKey,
+  lastHours,
+  periodLabel,
+  pickedDays,
   reportHeadline,
+  type DayRange,
   type DogReport,
+  type ReportPeriod,
   type VitalSummary,
 } from "../../lib/report.ts";
 import { StressLevelBadge, stressLevelColor } from "../../components/StressLevelBadge.tsx";
@@ -22,6 +30,7 @@ import { StressCalendar } from "../../components/StressCalendar.tsx";
 import { TelemetryChart } from "../../components/TelemetryChart.tsx";
 import { Card, CardContent } from "../../components/ui/card.tsx";
 import { Button } from "../../components/ui/button.tsx";
+import { Calendar } from "../../components/ui/calendar.tsx";
 import { Input } from "../../components/ui/input.tsx";
 import { Table, TBody, Td, Th, THead, Tr } from "../../components/ui/table.tsx";
 import { EmptyState } from "../../components/ui/empty-state.tsx";
@@ -42,6 +51,26 @@ const PERIODS = [
 ];
 
 const LEVELS: StressLevel[] = ["calm", "mild", "moderate", "high"];
+
+const CLOCK = { hour: "numeric", minute: "2-digit", hour12: true } as const;
+const chartTime = new Intl.DateTimeFormat(undefined, { ...CLOCK, second: "2-digit" }).format;
+const chartDateTime = new Intl.DateTimeFormat(undefined, {
+  month: "short",
+  day: "numeric",
+  ...CLOCK,
+}).format;
+const dateRange = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** "0%" would say a rare level never happened. */
+const shareText = (count: number, pct: number) => (count > 0 && pct === 0 ? "<1%" : `${pct}%`);
+
+/** What the user chose: a preset counted back from now, or picked dates. */
+type Range = { hours: number } | ReportPeriod;
+
+const periodOf = (range: Range) => ("hours" in range ? lastHours(range.hours) : range);
+const daysOf = ({ from, to }: ReportPeriod): DayRange => ({ from: dayKey(from), to: dayKey(to) });
 
 function MetricRow({
   label,
@@ -68,7 +97,7 @@ function MetricRow({
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
-    <h3 className="mb-3 mt-6 border-b-2 border-brand pb-1 text-xs font-bold uppercase tracking-widest text-brand-ink">
+    <h3 className="mb-3 mt-6 break-after-avoid border-b-2 border-brand pb-1 text-xs font-bold uppercase tracking-widest text-brand-ink">
       {children}
     </h3>
   );
@@ -111,17 +140,46 @@ function capitalize(s: string): string {
   return s.length === 0 ? s : s[0].toUpperCase() + s.slice(1);
 }
 
+/** Two clicks pick the report's days, and nothing changes until the second one. */
+function DayRangeCalendar({
+  period,
+  onPick,
+}: {
+  period: ReportPeriod;
+  onPick: (picked: ReportPeriod) => void;
+}) {
+  const [first, setFirst] = useState<Date>();
+  const months = window.innerWidth < 640 ? 1 : 2; // two don't fit beside each other on a phone
+  return (
+    <>
+      <Calendar
+        mode="range"
+        initialFocus
+        numberOfMonths={months}
+        defaultMonth={new Date(period.to.getFullYear(), period.to.getMonth() + 1 - months)}
+        toDate={new Date()}
+        selected={first ? { from: first } : period}
+        onSelect={(_range, day) => (first ? onPick(pickedDays(first, day)) : setFirst(day))}
+      />
+      {/* w-0 min-w-full: wraps to the calendar's width instead of stretching the popover. */}
+      <p className="m-0 w-0 min-w-full border-t border-hairline px-3 py-2 text-xs text-ink-muted">
+        Click the first day, then the last. For one day, click it twice.
+      </p>
+    </>
+  );
+}
+
 export function Reports() {
   const [dogs, setDogs] = useState<Dog[]>([]);
   const [clinics, setClinics] = useState<Map<string, Clinic>>(new Map());
   const [dogId, setDogId] = useState<string>("");
   const [dogSearch, setDogSearch] = useState("");
-  const [hours, setHours] = useState(24);
+  const [range, setRange] = useState<Range>({ hours: 24 });
   const [showRecord, setShowRecord] = useState(false);
   const [report, setReport] = useState<DogReport | null>(null);
   const [readings, setReadings] = useState<TelemetryReading[]>([]);
   const [periodAlerts, setPeriodAlerts] = useState<Alert[]>([]);
-  const [period, setPeriod] = useState<{ from: Date; to: Date } | null>(null);
+  const [period, setPeriod] = useState<ReportPeriod | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -166,43 +224,54 @@ export function Reports() {
     };
   }, [dog?.photo_path]);
 
-  const generate = useCallback(async () => {
-    if (!dogId) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const to = new Date();
-      const from = new Date(to.getTime() - hours * 3600 * 1000);
-      const [periodReadings, classifications, alerts] = await Promise.all([
-        fetchTelemetrySince(supabase, dogId, from.toISOString()),
-        fetchClassificationsSince(supabase, dogId, from.toISOString()),
-        fetchAlertsSince(supabase, dogId, from.toISOString()),
-      ]);
-      setReport(buildDogReport(periodReadings, classifications, alerts));
-      setReadings(periodReadings);
-      setPeriodAlerts(alerts);
-      setPeriod({ from, to });
-    } catch (err) {
-      setError(friendlyError(err, "build the report"));
-    } finally {
-      setLoading(false);
-    }
-  }, [dogId, hours]);
-
   useEffect(() => {
+    if (!dogId) return;
+    let stale = false; // a slow answer must not replace a newer one
+    const generate = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const next = periodOf(range);
+        const since = next.from.toISOString();
+        const until = next.until?.toISOString();
+        const [periodReadings, classifications, alerts] = await Promise.all([
+          fetchTelemetrySince(supabase, dogId, since, until),
+          fetchClassificationsSince(supabase, dogId, since, until),
+          fetchAlertsSince(supabase, dogId, since, until),
+        ]);
+        if (stale) return;
+        setReport(buildDogReport(periodReadings, classifications, alerts));
+        setReadings(periodReadings);
+        setPeriodAlerts(alerts);
+        setPeriod(next);
+      } catch (err) {
+        if (stale) return;
+        setReport(null); // the old numbers would pass for this period's
+        setError(friendlyError(err, "build the report"));
+      } finally {
+        if (!stale) setLoading(false);
+      }
+    };
     generate();
-  }, [generate]);
+    return () => {
+      stale = true;
+    };
+  }, [dogId, range]);
+
+  const preset = "hours" in range ? range.hours : null;
+  const chosen = periodOf(range);
+  const dates = dateRange.formatRange(chosen.from, chosen.to);
 
   const clinic = dog?.clinic_id ? clinics.get(dog.clinic_id) : null;
   const age = dog ? ageYears(dog.birthdate) : null;
   const highlights = report && dog ? buildHighlights(report, dog.name) : [];
+  const periodText = period && periodLabel(period);
   const fmtDate = (d: Date) =>
     d.toLocaleString(undefined, {
       year: "numeric",
       month: "short",
       day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
+      ...CLOCK,
     });
 
   return (
@@ -233,11 +302,11 @@ export function Reports() {
             <button
               key={p.hours}
               type="button"
-              aria-pressed={hours === p.hours}
-              onClick={() => setHours(p.hours)}
+              aria-pressed={preset === p.hours}
+              onClick={() => setRange({ hours: p.hours })}
               className={cn(
                 "cursor-pointer rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors",
-                hours === p.hours
+                preset === p.hours
                   ? "border-brand bg-brand text-white"
                   : "border-hairline bg-surface text-ink-muted hover:bg-surface-alt hover:text-ink",
               )}
@@ -245,6 +314,30 @@ export function Reports() {
               {p.label}
             </button>
           ))}
+          <Popover className="w-full sm:w-auto">
+            <PopoverButton
+              as={Button}
+              variant="outline"
+              aria-label={`Dates: ${dates}`}
+              className="w-full justify-start rounded-sm px-3 text-xs font-medium"
+            >
+              <CalendarIcon size={14} className="text-ink-muted" aria-hidden="true" /> {dates}
+            </PopoverButton>
+            <PopoverPanel
+              anchor={{ to: "bottom start", gap: 4, padding: 16 }}
+              className="print-hidden z-50 rounded-md border border-hairline bg-surface shadow-card motion-safe:animate-[ff-pop_var(--ff-motion-fast)_var(--ff-motion-easing)]"
+            >
+              {({ close }) => (
+                <DayRangeCalendar
+                  period={chosen}
+                  onPick={(picked) => {
+                    setRange(picked);
+                    close();
+                  }}
+                />
+              )}
+            </PopoverPanel>
+          </Popover>
           <Button variant="secondary" size="sm" className="ml-auto" onClick={() => window.print()}>
             <Printer size={14} aria-hidden="true" /> Print / save PDF
           </Button>
@@ -258,18 +351,21 @@ export function Reports() {
       )}
       {loading && <CardSkeleton lines={5} />}
 
-      {!loading && report && dog && (
+      {!loading && report && dog && period && (
         <div className="print-hidden flex flex-col gap-4">
           <Card>
             <CardContent className="p-4">
               <h2 className="m-0 text-lg font-bold text-ink">{reportHeadline(report)}</h2>
               <p className="m-0 text-sm text-ink-muted">
-                {report.readingCount} readings
+                <span className="font-medium text-ink">{periodText}</span> · {report.readingCount}{" "}
+                readings
                 {report.alertCount > 0 &&
                   `, ${report.openAlertCount} of ${report.alertCount} alerts still open`}
                 .
                 {report.invalidReadingCount > 0 &&
-                  ` ${report.invalidReadingCount} readings were flagged invalid and left out.`}
+                  ` ${report.invalidReadingCount} ${
+                    report.invalidReadingCount === 1 ? "reading was" : "readings were"
+                  } flagged invalid; impossible values were left out.`}
               </p>
             </CardContent>
           </Card>
@@ -277,55 +373,68 @@ export function Reports() {
           <div className="grid gap-4 lg:grid-cols-[6fr_5fr]">
             <Card>
               <CardContent className="p-4">
-                <StressCalendar dogId={dog.id} />
+                <StressCalendar dogId={dog.id} range={daysOf(period)} />
               </CardContent>
             </Card>
 
-            <div className="flex flex-col gap-4">
+            {report.readingCount === 0 ? (
               <Card>
-                <CardContent className="flex flex-col gap-2 p-4">
-                  <h3 className="m-0 text-base font-semibold text-ink">Stress mix</h3>
-                  {LEVELS.map((level) => {
-                    const pct =
-                      report.classificationCount > 0
-                        ? Math.round((report.stressBreakdown[level] / report.classificationCount) * 100)
-                        : 0;
-                    return (
-                      <div key={level} className="grid grid-cols-[5rem_1fr_2.5rem] items-center gap-2 text-xs">
-                        <span className="capitalize text-ink">{level}</span>
-                        <span className="h-2 overflow-hidden rounded-full bg-surface-alt">
-                          <span
-                            className="block h-full rounded-full"
-                            style={{ width: `${pct}%`, background: `var(--ff-status-${level}-fg)` }}
-                          />
-                        </span>
-                        <span className="text-right tabular-nums text-ink-muted">{pct}%</span>
-                      </div>
-                    );
-                  })}
+                <CardContent>
+                  <EmptyState>
+                    {dog.name} has no readings for {periodText}. Days with readings are colored in
+                    the calendar.
+                  </EmptyState>
                 </CardContent>
               </Card>
+            ) : (
+              <div className="flex flex-col gap-4">
+                <Card>
+                  <CardContent className="flex flex-col gap-2 p-4">
+                    <h3 className="m-0 text-base font-semibold text-ink">Stress mix</h3>
+                    {LEVELS.map((level) => {
+                      const pct =
+                        report.classificationCount > 0
+                          ? Math.round((report.stressBreakdown[level] / report.classificationCount) * 100)
+                          : 0;
+                      return (
+                        <div key={level} className="grid grid-cols-[5rem_1fr_2.5rem] items-center gap-2 text-xs">
+                          <span className="capitalize text-ink">{level}</span>
+                          <span className="h-2 overflow-hidden rounded-full bg-surface-alt">
+                            <span
+                              className="block h-full rounded-full"
+                              style={{ width: `${pct}%`, background: `var(--ff-status-${level}-fg)` }}
+                            />
+                          </span>
+                          <span className="text-right tabular-nums text-ink-muted">
+                            {shareText(report.stressBreakdown[level], pct)}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </CardContent>
+                </Card>
 
-              <Card>
-                <CardContent className="p-2">
-                  <Table>
-                    <THead>
-                      <Tr className="border-t-0">
-                        <Th>Vital</Th>
-                        <Th>Unit</Th>
-                        <Th>Min</Th>
-                        <Th>Avg</Th>
-                        <Th>Max</Th>
-                      </Tr>
-                    </THead>
-                    <TBody>
-                      <MetricRow label="Heart" unit="bpm" summary={report.heartRate} />
-                      <MetricRow label="Breathing" unit="br/min" summary={report.respiratoryRate} />
-                    </TBody>
-                  </Table>
-                </CardContent>
-              </Card>
-            </div>
+                <Card>
+                  <CardContent className="p-2">
+                    <Table>
+                      <THead>
+                        <Tr className="border-t-0">
+                          <Th>Vital</Th>
+                          <Th>Unit</Th>
+                          <Th>Min</Th>
+                          <Th>Avg</Th>
+                          <Th>Max</Th>
+                        </Tr>
+                      </THead>
+                      <TBody>
+                        <MetricRow label="Heart" unit="bpm" summary={report.heartRate} />
+                        <MetricRow label="Breathing" unit="br/min" summary={report.respiratoryRate} />
+                      </TBody>
+                    </Table>
+                  </CardContent>
+                </Card>
+              </div>
+            )}
           </div>
 
           <Button
@@ -340,8 +449,15 @@ export function Reports() {
       )}
 
       {!loading && report && dog && period && (
-        <Card className={cn("print-plain", !showRecord && "hidden print:block")}>
-          <CardContent className="p-6">
+        // Closed means invisible, not display: none: a chart with no width on screen prints blank.
+        <Card
+          className={cn(
+            "print-plain",
+            !showRecord &&
+              "invisible h-0 overflow-hidden print:visible print:h-auto print:overflow-visible",
+          )}
+        >
+          <CardContent className="p-6 print:p-1">
             {/* Record Masthead */}
             <div className="print-color-exact print-avoid-break flex flex-wrap items-end justify-between gap-4 rounded-md bg-brand p-4 text-white">
               <div>
@@ -356,8 +472,8 @@ export function Reports() {
               </div>
             </div>
             <p className="m-0 mt-2 text-xs text-ink-muted">
-              Monitoring period {fmtDate(period.from)} – {fmtDate(period.to)} ·{" "}
-              {report.readingCount} readings · {report.classificationCount} stress assessments
+              Monitoring period {periodText} · {report.readingCount} readings ·{" "}
+              {report.classificationCount} stress assessments
             </p>
 
             {/* Patient identity strip */}
@@ -412,7 +528,9 @@ export function Reports() {
             </div>
 
             {report.readingCount === 0 ? (
-              <EmptyState>No readings in this period — nothing to summarize yet 🐾</EmptyState>
+              <EmptyState>
+                {dog.name} has no readings for {periodText}, so there is nothing to summarize 🐾
+              </EmptyState>
             ) : (
               <>
                 <SectionTitle>Monitoring summary</SectionTitle>
@@ -498,7 +616,12 @@ export function Reports() {
 
                 <SectionTitle>Telemetry trends</SectionTitle>
                 <div className="print-avoid-break">
-                  <TelemetryChart readings={readings} />
+                  <TelemetryChart
+                    readings={readings}
+                    formatTime={
+                      period.to.getTime() - period.from.getTime() > DAY_MS ? chartDateTime : chartTime
+                    }
+                  />
                 </div>
 
                 {/* Stress distribution */}
@@ -526,7 +649,7 @@ export function Reports() {
                               <StressLevelBadge level={level} />
                             </Td>
                             <Td className="tabular-nums">{count}</Td>
-                            <Td className="tabular-nums text-ink-muted">{pct}%</Td>
+                            <Td className="tabular-nums text-ink-muted">{shareText(count, pct)}</Td>
                             <Td className="w-32">
                               <div className="print-color-exact h-2.5 w-full overflow-hidden rounded-pill bg-surface-alt">
                                 <div
@@ -541,8 +664,12 @@ export function Reports() {
                     </TBody>
                   </Table>
                 </div>
+              </>
+            )}
 
-                {/* Alerts in this period */}
+            {/* Alerts in this period: a silent collar raises some without any readings */}
+            {(report.readingCount > 0 || periodAlerts.length > 0) && (
+              <>
                 <SectionTitle>Alerts in this period</SectionTitle>
                 {periodAlerts.length === 0 ? (
                   <p className="m-0 text-sm text-ink">
@@ -550,41 +677,46 @@ export function Reports() {
                   </p>
                 ) : (
                   <>
-                    <div className="print-avoid-break">
-                      <Table>
-                        <THead>
-                          <Tr className="border-t-0">
-                            <Th>Date</Th>
-                            <Th>Severity</Th>
-                            <Th>Alert</Th>
-                          </Tr>
-                        </THead>
-                        <TBody>
-                          {periodAlerts.slice(0, 20).map((a) => (
-                            <Tr key={a.id}>
-                              <Td className="whitespace-nowrap tabular-nums text-ink-muted">
-                                {fmtDate(new Date(a.created_at))}
-                              </Td>
-                              <Td>
-                                <span
-                                  className={cn(
-                                    "text-xs font-bold capitalize",
-                                    a.severity === "critical"
-                                      ? "text-high-fg"
-                                      : a.severity === "warning"
-                                        ? "text-moderate-fg"
-                                        : "text-ink-muted",
-                                  )}
-                                >
-                                  {a.severity}
+                    <Table>
+                      <THead>
+                        <Tr className="border-t-0">
+                          <Th>Date</Th>
+                          <Th>Severity</Th>
+                          <Th>Alert</Th>
+                        </Tr>
+                      </THead>
+                      <TBody>
+                        {periodAlerts.slice(-20).reverse().map((a) => (
+                          <Tr key={a.id} className="print-avoid-break">
+                            <Td className="tabular-nums text-ink-muted sm:whitespace-nowrap">
+                              {fmtDate(new Date(a.created_at))}
+                            </Td>
+                            <Td>
+                              <span
+                                className={cn(
+                                  "text-xs font-bold capitalize",
+                                  a.severity === "critical"
+                                    ? "text-high-fg"
+                                    : a.severity === "warning"
+                                      ? "text-moderate-fg"
+                                      : "text-ink-muted",
+                                )}
+                              >
+                                {a.severity}
+                              </span>
+                            </Td>
+                            <Td>
+                              {alertHeadline(a.type) ?? alertDetails(a.message)}
+                              {alertHeadline(a.type) && (
+                                <span className="block text-xs text-ink-muted">
+                                  {alertDetails(a.message)}
                                 </span>
-                              </Td>
-                              <Td>{a.message}</Td>
-                            </Tr>
-                          ))}
-                        </TBody>
-                      </Table>
-                    </div>
+                              )}
+                            </Td>
+                          </Tr>
+                        ))}
+                      </TBody>
+                    </Table>
                     {periodAlerts.length > 20 && (
                       <p className="m-0 mt-2 text-xs text-ink-muted">
                         Showing the 20 most recent of {periodAlerts.length} alerts.
@@ -592,7 +724,11 @@ export function Reports() {
                     )}
                   </>
                 )}
+              </>
+            )}
 
+            {report.readingCount > 0 && (
+              <>
                 <SectionTitle>Abnormal-pattern highlights</SectionTitle>
                 {highlights.length === 0 ? (
                   <p className="m-0 text-sm text-ink">

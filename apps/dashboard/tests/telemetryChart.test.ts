@@ -3,6 +3,7 @@ import {
   buildTelemetryChartRows,
   HR_SERIES,
   RR_SERIES,
+  thinReadings,
 } from "../src/components/TelemetryChart.tsx";
 import type { TelemetryReading } from "../../../packages/shared/types/index.ts";
 
@@ -57,5 +58,39 @@ describe("buildTelemetryChartRows", () => {
       reading({ captured_at: "2026-07-09T08:01:00Z" }),
     ]);
     expect(rows[0].time).not.toBe(rows[1].time);
+  });
+
+  it("labels points with the caller's format, so a longer period can show dates", () => {
+    const at = "2026-07-09T08:00:00Z";
+    const [row] = buildTelemetryChartRows([reading({ captured_at: at })], (d) => d.toISOString());
+    expect(row.time).toBe("2026-07-09T08:00:00.000Z");
+  });
+});
+
+describe("thinReadings", () => {
+  const heart = (r: TelemetryReading) => r.heart_rate_bpm;
+  const series = (count: number) =>
+    Array.from({ length: count }, (_, i) =>
+      reading({ id: `r${i}`, heart_rate_bpm: 90 + (i % 5) }),
+    );
+
+  it("leaves a normal amount alone", () => {
+    const readings = series(1000);
+    expect(thinReadings(readings, heart)).toBe(readings);
+  });
+
+  it("draws a month with few points, in order, and still shows every spike, dip and gap", () => {
+    const readings = series(41_000);
+    readings[12_345].heart_rate_bpm = 187;
+    readings[23_456].heart_rate_bpm = 41;
+    for (let i = 30_000; i < 30_500; i++) readings[i].heart_rate_bpm = null;
+
+    const kept = thinReadings(readings, heart);
+    expect(kept.length).toBeLessThanOrEqual(1000);
+    expect(kept).toContain(readings[12_345]);
+    expect(kept).toContain(readings[23_456]);
+    expect(kept.some((r) => r.heart_rate_bpm === null)).toBe(true);
+    const order = kept.map((r) => Number(r.id.slice(1)));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 });

@@ -13,6 +13,22 @@ furfeel_sensor.ino. The 20-300 BPM acceptance bounds match docs/07 validation;
 they do not define a normal pulse or stress category. The 5-second pulse timeout
 and 30-second classification freshness timeout are display/acquisition choices.
 
+Keep the sensor at 100 readings a second (sampleAverage 4, sampleRate 400). The
+beat detector is built for that speed and misses real heartbeats when it is slower.
+
+## Reading the light value
+
+The Serial Monitor prints "Heart Sensor Light" every 5 seconds.
+
+| It shows | Meaning | What to do |
+|---|---|---|
+| `(no skin contact)` | Fur or a loose strap is in the way | Part the fur or tighten the strap |
+| `(contact)`, OLED says PULSE DETECTED | Working | Nothing |
+| `(contact)`, OLED stays on WAITING FOR PULSE with a still dog | The pulse is too weak or too strong for the beat detector | Reseat the sensor, then try MAX_LED_CURRENT 0x7F, then 0x3F |
+| `(too bright, lower MAX_LED_CURRENT)` | The sensor is maxed out, so no pulse can show | Try MAX_LED_CURRENT 0x7F, then 0x3F |
+
+## Paired measurements
+
 Record the skin-contact location, sensor orientation, harness fit and dog ID.
 Compare the displayed pulse with a simultaneous reference count/monitor on the
 same dog while resting. Record repeated paired readings and signal/contact
@@ -37,7 +53,15 @@ after refitting. Actual calibration remains pending these measurements.
    without a successful recognized classification. Unknown/error responses must
    not create a new label. Check all eight OLED rows fit the 128x64 display.
 8. Verify IMU, respiration, temperature/humidity, battery and telemetry still work.
+9. With the dog resting, count breaths for 30 seconds, double it and compare with
+   the Resp Rate row. 0/min means fewer than two breaths were felt since the last
+   upload: tighten the chest strap and check that Flex Value moves more than 30.
+10. Repeat 9 while the dog walks. Movement makes breathing and pulse read high.
+    In a simulation, a calm dog moving 15% of the time was called mild in 8-10% of
+    readings and moderate in about 1%. Check this before relying on alerts.
 
 Known limitation: the existing firmware has blocking sampling/network operations.
+An upload stops all sensing for about 3 seconds, which is why it runs only every
+10 seconds (ADR-029).
 Pulse timing and contact status need on-device validation; this change does not
 rework unrelated scheduling or guarantee clinical accuracy.

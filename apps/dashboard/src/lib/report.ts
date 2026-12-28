@@ -43,8 +43,9 @@ function summarize(values: number[]): VitalSummary | null {
   const sum = values.reduce((a, b) => a + b, 0);
   return {
     avg: Math.round((sum / values.length) * 10) / 10,
-    min: Math.min(...values),
-    max: Math.max(...values),
+    // Not Math.min(...values): a month of readings is too many arguments.
+    min: values.reduce((a, b) => Math.min(a, b), Infinity),
+    max: values.reduce((a, b) => Math.max(a, b), -Infinity),
   };
 }
 
@@ -70,8 +71,8 @@ export function buildHighlights(report: DogReport, dogName: string): string[] {
   }
   if (report.invalidReadingCount > 0) {
     highlights.push(
-      `${report.invalidReadingCount} readings were flagged invalid by intake validation ` +
-        `and excluded from classification.`,
+      `${report.invalidReadingCount} ${report.invalidReadingCount === 1 ? "reading was" : "readings were"} ` +
+        `flagged invalid by intake validation; impossible values were not used.`,
     );
   }
   if (report.readingCount > 0 && report.classificationCount === 0) {
@@ -125,9 +126,59 @@ export function buildDogReport(
   };
 }
 
-/** One observational line for a period. Reports what the data showed, never why. */
+/** One observational line for a period. Reports what the data showed, never why.
+ * The calendar's rule names the level, which can be a minority, so only a majority
+ * is called "mostly". */
 export function reportHeadline(report: DogReport): string {
   const level = dayLevel({ day: "", avg_motion: null, ...report.stressBreakdown });
   if (!level) return "No stress readings in this period";
-  return level === "calm" ? "Mostly calm in this period" : `Mostly ${level} stress in this period`;
+  if (level === "calm") return "Mostly calm in this period";
+  const majority = report.stressBreakdown[level] > report.classificationCount / 2;
+  return `${majority ? "Mostly" : "Some"} ${level} stress in this period`;
+}
+
+/** What a report covers. */
+export interface ReportPeriod {
+  from: Date;
+  /** The last moment covered. */
+  to: Date;
+  /** Midnight after the last day, the exclusive end for queries. Only picked dates
+   * have one: a preset runs up to now. */
+  until?: Date;
+}
+
+/** First and last day as YYYY-MM-DD. */
+export interface DayRange {
+  from: string;
+  to: string;
+}
+
+/** The local calendar day of a moment, as YYYY-MM-DD. */
+export const dayKey = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
+/** Local midnight at the start of a date's day, or `offset` days after it. */
+const localMidnight = (date: Date, offset = 0) =>
+  new Date(date.getFullYear(), date.getMonth(), date.getDate() + offset);
+
+export function lastHours(hours: number, now = new Date()): ReportPeriod {
+  return { from: new Date(now.getTime() - hours * 60 * 60 * 1000), to: now };
+}
+
+/** Two picked days, both included in full, in either order. */
+export function pickedDays(a: Date, b: Date): ReportPeriod {
+  const [first, last] = a <= b ? [a, b] : [b, a];
+  const until = localMidnight(last, 1);
+  return { from: localMidnight(first), to: new Date(until.getTime() - 1), until };
+}
+
+/** The period in plain words: "Oct 25 – Nov 6, 2026", or one date for a single day.
+ * A preset starts and stops mid-day, so it keeps its times. */
+export function periodLabel({ from, to, until }: ReportPeriod): string {
+  return new Intl.DateTimeFormat(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    ...(!until && { hour: "numeric", minute: "2-digit", hour12: true }),
+  }).formatRange(from, to);
 }

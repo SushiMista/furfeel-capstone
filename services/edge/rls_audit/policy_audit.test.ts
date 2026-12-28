@@ -124,3 +124,19 @@ Deno.test("RLS audit: ingest_key_hash never appears in a client column grant", (
     );
   }
 });
+
+// ADR-028: these tables grow with every reading, so a per-row check makes long reads time out.
+Deno.test("RLS audit: reading tables check access once per query", () => {
+  const rules = new Map<string, string>(); // latest wording of each policy that allows reads
+  for (const [, verb, name, table, body] of activeSql.matchAll(
+    /(create|alter|drop)\s+policy\s+(?:if\s+exists\s+)?(\w+)\s+on\s+(?:public\.)?(telemetry_readings|stress_classifications|alerts)\b([^;]*);/gi,
+  )) {
+    const key = `${table}.${name}`;
+    if (verb.toLowerCase() === "drop") rules.delete(key);
+    else if (rules.has(key) || !/for\s+(insert|update|delete)/i.test(body)) rules.set(key, body);
+  }
+  assertEquals(rules.size, 3, `expected one read policy per table, found: ${[...rules.keys()].join(", ")}`);
+  for (const [key, body] of rules) {
+    assert(body.includes("(select public.readable_dog_ids())"), `${key} checks access row by row`);
+  }
+});

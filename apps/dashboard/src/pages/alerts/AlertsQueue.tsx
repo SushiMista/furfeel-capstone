@@ -104,7 +104,7 @@ export function AlertsQueue() {
     };
   }, [soundEnabled]);
 
-  const dogNames = useMemo(() => new Map(dogs.map((d) => [d.id, d.name])), [dogs]);
+  const dogsById = useMemo(() => new Map(dogs.map((d) => [d.id, d])), [dogs]);
 
   const isCollar = (a: Alert) => COLLAR_ALERT_TYPES.includes(a.type);
 
@@ -155,9 +155,9 @@ export function AlertsQueue() {
   const openSummary = useMemo(() => {
     const open = sorted.filter((a) => a.status === "open");
     const critical = open.filter((a) => a.severity === "critical");
-    const criticalDogs = [...new Set(critical.map((a) => dogNames.get(a.dog_id) ?? "a dog"))];
+    const criticalDogs = [...new Set(critical.map((a) => dogsById.get(a.dog_id)?.name ?? "a dog"))];
     return { total: open.length, critical: critical.length, criticalDogs };
-  }, [sorted, dogNames]);
+  }, [sorted, dogsById]);
 
   const acknowledgeAllOpen = async () => {
     setConfirmAll(false);
@@ -292,7 +292,7 @@ export function AlertsQueue() {
               key={latest.id}
               alert={latest}
               earlier={earlier}
-              dogName={dogNames.get(latest.dog_id)}
+              dog={dogsById.get(latest.dog_id)}
               onAcknowledge={() =>
                 acknowledge([latest, ...earlier].filter((a) => a.status === "open").map((a) => a.id))
               }

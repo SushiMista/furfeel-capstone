@@ -105,6 +105,7 @@ Owner reads clinician output and follows up.
 The app should feel personal and complete, not a demo.
 - **Personalized greeting:** Home greets the owner by name + time of day ("Good morning, Joshua 👋") with the dog front and center.
 - **Onboarding / sign-up:** a real first-run flow — welcome, create account (Supabase Auth), then a friendly guided setup (add your dog → pair a device → done). Warm empty states, not blank screens.
+- **Forgot password?** on the sign-in page emails a link that opens the app on "Choose a new password"; once that is saved, home opens. A used or expired link says so and points back to the sign-in page for a new one.
 - **Profile / Account:** name, email, profile photo (`users.avatar_path` → Storage), change password, sign out, delete account.
 - **Settings** (backed by `user_settings`): theme (light default; light/dark/system), temperature unit (°C/°F), notification toggles + quiet hours, plus About, Privacy, and "How FurFeel works" (reinforce decision-support-not-diagnosis).
 - Live under the **More** tab (Profile, Settings, plus the occasional modules).

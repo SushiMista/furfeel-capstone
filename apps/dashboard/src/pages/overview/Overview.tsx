@@ -187,7 +187,7 @@ export function Overview() {
     setAlerts((prev) => (prev.some((a) => a.id === row.id) ? prev : [row, ...prev])),
   );
 
-  const dogNames = useMemo(() => new Map(rows.map((r) => [r.dog.id, r.dog.name])), [rows]);
+  const dogsById = useMemo(() => new Map(rows.map((r) => [r.dog.id, r.dog])), [rows]);
   // Same rules as the board (lib/freshness.ts): only a recent reading counts as
   // the dog's state, and an open alert always puts the dog on the list.
   const openAlertsByDog = new Map<string, number>();
@@ -330,7 +330,7 @@ export function Overview() {
                   <AlertCard
                     key={a.id}
                     alert={a}
-                    dogName={dogNames.get(a.dog_id)}
+                    dog={dogsById.get(a.dog_id)}
                     onAcknowledge={async (alert) => {
                       const userId = session?.user.id;
                       if (!userId) return;
@@ -421,7 +421,7 @@ export function Overview() {
       </Card>
 
       {/* Layer 3: Needs Attention & Latest Open Alerts */}
-      <div className="ff-enter-list grid gap-5 lg:grid-cols-2">
+      <div className="ff-enter-list grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card>
           <PanelHeader
             title="Needs Attention"
@@ -448,7 +448,7 @@ export function Overview() {
           <CardContent>
             <AlertFeed
               alerts={alerts}
-              dogNames={dogNames}
+              dogsById={dogsById}
               onAcknowledge={async (alert) => {
                 const userId = session?.user.id;
                 if (!userId) return;

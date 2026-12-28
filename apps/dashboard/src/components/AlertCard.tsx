@@ -1,15 +1,19 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, ChevronDown } from "lucide-react";
-import type { Alert } from "../../../../packages/shared/types/index.ts";
+import type { Alert, Dog } from "../../../../packages/shared/types/index.ts";
 import { COLLAR_ALERT_TYPES, alertDetails, alertHeadline } from "../lib/alertCopy.ts";
 import { cn } from "../lib/cn.ts";
+import { dogProfileLine } from "../lib/dogAge.ts";
 import { formatPhilippineTime, timeAgo } from "../lib/time.ts";
+import { DogPhoto } from "./DogPhoto.tsx";
 import { Button } from "./ui/button.tsx";
 
 interface AlertCardProps {
   alert: Alert;
-  dogName?: string;
+  /** Who the alert is about. Left out on the dog's own page, and missing for a
+   * dog the viewer can't see. */
+  dog?: Dog;
   /** Older repeats of this alert, listed when the row is expanded. */
   earlier?: Alert[];
   onAcknowledge?: (alert: Alert) => Promise<void>;
@@ -29,9 +33,9 @@ function statusPill(alert: Alert): { label: string; className: string } {
   return { label: "Info", className: "bg-brand-soft text-brand" };
 }
 
-/** One alert as one line of meaning, like the mobile card: a plain title, the
- * details underneath, and when. Colour always comes with a word (docs/19). */
-export function AlertCard({ alert, dogName, earlier = [], onAcknowledge, className }: AlertCardProps) {
+/** One alert: whose it is, a plain title, then the details and when. Colour
+ * always comes with a word (docs/19). */
+export function AlertCard({ alert, dog, earlier = [], onAcknowledge, className }: AlertCardProps) {
   const [busy, setBusy] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const open = alert.status === "open";
@@ -66,21 +70,25 @@ export function AlertCard({ alert, dogName, earlier = [], onAcknowledge, classNa
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-1 basis-72 items-start gap-3">
-          <span
-            className={cn(
-              "mt-0.5 inline-flex w-[84px] shrink-0 items-center justify-center rounded-full px-2 py-0.5 text-xs font-semibold",
-              pill.className,
+        <div className="flex min-w-0 flex-1 basis-72 items-start gap-3 sm:items-center">
+          {dog && <DogPhoto dog={dog} className="h-11 w-11 rounded-full" />}
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            {dog && (
+              <p className="m-0 flex flex-wrap items-baseline gap-x-2">
+                <span className="min-w-0 break-words text-sm font-bold text-ink">{dog.name}</span>
+                <span className="min-w-0 break-words text-xs text-ink-muted">{dogProfileLine(dog)}</span>
+              </p>
             )}
-          >
-            {pill.label}
-          </span>
-          <div className="min-w-0">
             <p className="m-0 text-sm text-ink">
-              {dogName && <span className="font-bold">{dogName} · </span>}
+              <span className={cn("mr-2 inline-block rounded-full px-2 py-0.5 text-xs font-semibold", pill.className)}>
+                {pill.label}
+              </span>
               <span className={headline ? "font-medium" : "break-words"}>{headline ?? details}</span>
               {earlier.length > 0 && (
-                <span className="text-xs text-ink-muted"> · {earlier.length + 1} alerts</span>
+                <>
+                  {" "}
+                  <span className="whitespace-nowrap text-xs text-ink-muted">· {earlier.length + 1} alerts</span>
+                </>
               )}
             </p>
             <p className="m-0 break-words text-xs text-ink-muted">
@@ -126,7 +134,12 @@ export function AlertCard({ alert, dogName, earlier = [], onAcknowledge, classNa
       </div>
 
       {expanded && (
-        <ul className="m-0 mt-2 list-none border-t border-hairline p-0 pt-2 pl-[96px] text-xs text-ink-muted">
+        <ul
+          className={cn(
+            "m-0 mt-2 list-none border-t border-hairline p-0 pt-2 text-xs text-ink-muted",
+            dog && "pl-14", // lines up with the text beside the photo
+          )}
+        >
           {earlier.map((item) => (
             <li key={item.id} className="py-0.5">
               {formatPhilippineTime(item.created_at)} · {alertDetails(item.message)}

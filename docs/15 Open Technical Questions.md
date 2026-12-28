@@ -3,7 +3,7 @@ title: "Open Technical Questions"
 type: questions
 project: FurFeel
 created: 2026-07-09
-updated: 2026-10-04
+updated: 2026-12-28
 tags: [furfeel, questions, development]
 ---
 
@@ -41,7 +41,7 @@ These are the questions to answer before or during the first development sprint.
 ## Remaining High-Priority Questions
 - [x] Should the rule-based classifier live in Supabase Edge Functions? Decision: yes, `telemetry-intake`.
 - [x] What exact rules define Calm, Mild Stress, Moderate Stress, and High Stress? Decision: `docs/08 AI Classification Pipeline` + `packages/shared/classifier_config.json`.
-- [ ] What telemetry sampling interval should the ESP32 use?
+- [x] What telemetry sampling interval should the ESP32 use? Decision: one upload every 10 seconds, the `docs/07` default (ADR-029).
 - [x] What Supabase tables and RLS policies should be built first? Decision: the vertical-slice schema is implemented in `supabase/migrations`; new modules add migrations without editing shipped ones.
 - [ ] What reports/screens are required for Capstone 2 defense evidence?
-- [ ] Resolve schema direction for dashboard ward/admission + `clinical_interventions`: dashboard code references them, but `20260830130001_rollback_ward_locations_and_interventions.sql` removes the table/columns after the add migration.
+- [ ] Resolve schema direction for dashboard ward/admission + `clinical_interventions`: dashboard code references them, but `20260830130001_rollback_ward_locations_and_interventions.sql` removes the table/columns after the add migration. Live still has `dogs.ward_location` and `dogs.admission_status`, and an empty `care_reminders` table that no migration here creates (seen 2026-12-28).

@@ -8,6 +8,7 @@ import 'data/mobile_access.dart';
 import 'data/settings_controller.dart';
 import 'data/status_cache.dart';
 import 'package:furfeel_mobile/screens/home/root_shell.dart';
+import 'package:furfeel_mobile/screens/auth/new_password_page.dart';
 import 'package:furfeel_mobile/screens/auth/splash_page.dart';
 import 'package:furfeel_mobile/screens/auth/welcome_page.dart';
 import 'theme/furfeel_theme.dart';
@@ -88,6 +89,10 @@ class _FurFeelAppState extends State<FurFeelApp> {
   bool _mobileAccessChecking = false;
   int _mobileAccessRun = 0;
 
+  /// True from a reset link opening the app until the person saves a password
+  /// or cancels.
+  bool _choosingPassword = false;
+
   static const _confirmedOwnerUserKey = 'furfeel_confirmed_owner_user_id';
 
   @override
@@ -96,7 +101,10 @@ class _FurFeelAppState extends State<FurFeelApp> {
     final session = _client.auth.currentSession;
     if (session != null) _verifyMobileAccess(session.user.id);
     _client.auth.onAuthStateChange.listen((state) {
-      if (state.event == AuthChangeEvent.signedIn) {
+      // A reset link signs the person in too, but sends its own event.
+      final fromResetLink = state.event == AuthChangeEvent.passwordRecovery;
+      if (fromResetLink || state.event == AuthChangeEvent.signedIn) {
+        _choosingPassword = fromResetLink;
         final userId = state.session?.user.id ?? _client.auth.currentUser?.id;
         if (userId != null) _verifyMobileAccess(userId);
         if (!FurFeelApp.isProgressiveOnboarding) {
@@ -110,14 +118,37 @@ class _FurFeelAppState extends State<FurFeelApp> {
         _mobileAccessUserId = null;
         _mobileAccessGranted = false;
         _mobileAccessChecking = false;
+        _choosingPassword = false;
         // Sign-out can fire while AccountPage (or another screen) is pushed
         // on top of the home StreamBuilder -- pop back so the freshly
         // signed-out Welcome screen is actually visible, not a half-cleared
         // page left stranded on the stack (mirrors the sign-in fix above).
         _navigatorKey.currentState?.popUntil((route) => route.isFirst);
       }
-    });
+    }, onError: _onAuthError);
     _bootstrap();
+  }
+
+  void _onAuthError(Object error) {
+    // Tapping a good link twice lands here too, with the password page open.
+    if (_choosingPassword) return;
+    // A used or expired email link arrives as an error, not as an event.
+    if (error is AuthException && error.statusCode == 'otp_expired') {
+      _showMessage(
+        'This link has expired or was already used. Get a new one with '
+        '"Forgot password?" on the sign-in page.',
+      );
+    }
+  }
+
+  Future<void> _showMessage(String message) async {
+    // A link can open the app before there is a screen to show this on.
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    // This widget's own context is above MaterialApp, so it has no messenger.
+    ScaffoldMessenger.of(_navigatorKey.currentContext!).showSnackBar(
+      SnackBar(content: Text(message), duration: const Duration(seconds: 8)),
+    );
   }
 
   Future<void> _verifyMobileAccess(String userId) async {
@@ -172,13 +203,7 @@ class _FurFeelAppState extends State<FurFeelApp> {
     if (!mounted || run != _mobileAccessRun) return;
     setState(() => _mobileAccessChecking = false);
     await _client.auth.signOut();
-    if (!mounted) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(message)));
-    });
+    await _showMessage(message);
   }
 
   /// Minimum time the brand splash stays up. Short on purpose: it exists only
@@ -236,6 +261,14 @@ class _FurFeelAppState extends State<FurFeelApp> {
                             !_mobileAccessGranted ||
                             _mobileAccessUserId != session.user.id) {
                           return const SplashPage.loading();
+                        }
+                        if (_choosingPassword) {
+                          return NewPasswordPage(
+                            repository: _repository,
+                            email: session.user.email,
+                            onDone: () =>
+                                setState(() => _choosingPassword = false),
+                          );
                         }
                         // A real network wait, unlike the cold-start beat, so
                         // this one earns a loader.

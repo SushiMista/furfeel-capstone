@@ -27,6 +27,7 @@ import { useAuth } from "../lib/useAuth.ts";
 import { useCurrentRole } from "../lib/useCurrentRole.ts";
 import { cn } from "../lib/cn.ts";
 import { AccountMenu } from "./AccountMenu.tsx";
+import { DogPhoto } from "./DogPhoto.tsx";
 import { ReportIssueModal } from "./ReportIssueModal.tsx";
 import { supabase } from "../lib/supabaseClient.ts";
 import { useToast } from "./ui/toast.tsx";
@@ -190,7 +191,13 @@ export function AppShell({ children }: { children: ReactNode }) {
                 />,
               );
             } else {
-              toast("info", `New message about ${dog.name}`);
+              toast(
+                "info",
+                <>
+                  <DogPhoto dog={dog} className="h-9 w-9 rounded-full" />
+                  <span className="min-w-0 break-words">New message about {dog.name}</span>
+                </>,
+              );
             }
           } catch (err) {
             console.error("Failed to process realtime message:", err);

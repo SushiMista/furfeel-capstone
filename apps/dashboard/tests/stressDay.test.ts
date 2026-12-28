@@ -32,11 +32,19 @@ describe("dayLevel", () => {
 
 describe("reportHeadline", () => {
   const report = (calm: number, mild: number, moderate: number, high: number) =>
-    ({ stressBreakdown: { calm, mild, moderate, high } }) as DogReport;
+    ({
+      stressBreakdown: { calm, mild, moderate, high },
+      classificationCount: calm + mild + moderate + high,
+    }) as DogReport;
 
   it("reports what the period showed, using the same rule as a calendar day", () => {
     expect(reportHeadline(report(0, 0, 0, 0))).toBe("No stress readings in this period");
     expect(reportHeadline(report(93, 5, 2, 0))).toBe("Mostly calm in this period");
     expect(reportHeadline(report(1, 2, 5, 0))).toBe("Mostly moderate stress in this period");
+  });
+
+  it('says "some" when the level it names is not the majority', () => {
+    expect(reportHeadline(report(53, 44, 3, 0))).toBe("Some mild stress in this period");
+    expect(reportHeadline(report(50, 50, 0, 0))).toBe("Some mild stress in this period");
   });
 });

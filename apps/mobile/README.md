@@ -37,7 +37,7 @@ the native deep link
 `io.furfeel.app://login-callback`. If the active return URL is missing from the
 allow-list, Google sign-in can fall back to the dashboard Site URL.
 
-Sign in as the seeded owner: `owner@example.com` / `password123`. Only the anon key is used — every query is scoped by RLS to the signed-in owner's dogs.
+On the live project, sign up with your own email. In a local database filled with `supabase/seed/seed.sql`, use the test owner `owner@example.com` / `password123`. Only the anon key is used — every query is scoped by RLS to the signed-in owner's dogs.
 
 ## Checks
 

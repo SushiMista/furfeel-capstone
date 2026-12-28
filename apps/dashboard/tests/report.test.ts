@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { buildDogReport, buildHighlights } from "../src/lib/report.ts";
+import {
+  buildDogReport,
+  buildHighlights,
+  dayKey,
+  lastHours,
+  periodLabel,
+  pickedDays,
+} from "../src/lib/report.ts";
 import type {
   Alert,
   StressClassification,
@@ -69,6 +76,13 @@ describe("buildDogReport", () => {
     expect(report.heartRate).toEqual({ avg: 100, min: 80, max: 120 });
   });
 
+  it("copes with a month of readings", () => {
+    const month = Array.from({ length: 200_000 }, (_, i) =>
+      reading({ heart_rate_bpm: 80 + (i % 41) }),
+    );
+    expect(buildDogReport(month, [], []).heartRate).toMatchObject({ min: 80, max: 120 });
+  });
+
   it("returns null vital summaries when there are no values", () => {
     const report = buildDogReport([reading({ heart_rate_bpm: null })], [], []);
     expect(report.heartRate).toBeNull();
@@ -126,7 +140,9 @@ describe("buildHighlights (docs/05 abnormal-pattern highlights)", () => {
     expect(highlights[0]).toContain("Biscuit");
     expect(highlights[0]).toContain("2 of 3 classifications (67%)");
     expect(highlights[1]).toContain("1 of 2 alerts");
-    expect(highlights[2]).toContain("1 readings were flagged invalid");
+    expect(highlights[2]).toBe(
+      "1 reading was flagged invalid by intake validation; impossible values were not used.",
+    );
     // No diagnosis language anywhere (CLAUDE.md guardrail).
     for (const h of highlights) expect(h.toLowerCase()).not.toMatch(/diagnos/);
   });
@@ -145,5 +161,62 @@ describe("buildHighlights (docs/05 abnormal-pattern highlights)", () => {
     expect(buildHighlights(report, "Biscuit")).toEqual([
       "Readings arrived in this period but no stress classifications were recorded.",
     ]);
+  });
+});
+
+describe("pickedDays", () => {
+  const oct25 = new Date(2026, 9, 25);
+  const nov6 = new Date(2026, 10, 6);
+
+  it("covers the first and the last day in full, in local time", () => {
+    const period = pickedDays(oct25, nov6);
+    expect(period.from).toEqual(oct25);
+    expect(period.until).toEqual(new Date(2026, 10, 7)); // exclusive
+    expect(period.to).toEqual(new Date(2026, 10, 6, 23, 59, 59, 999));
+  });
+
+  it("takes one day, or two picked backwards", () => {
+    expect(pickedDays(nov6, nov6)).toMatchObject({ from: nov6, until: new Date(2026, 10, 7) });
+    expect(pickedDays(nov6, oct25)).toEqual(pickedDays(oct25, nov6));
+  });
+
+  it("follows the clocks on a 25-hour day", () => {
+    const zone = process.env.TZ;
+    process.env.TZ = "America/New_York";
+    try {
+      const { from, until } = pickedDays(new Date(2026, 10, 1), new Date(2026, 10, 1));
+      expect(from.toISOString()).toBe("2026-11-01T04:00:00.000Z");
+      expect(until!.toISOString()).toBe("2026-11-02T05:00:00.000Z");
+    } finally {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+    }
+  });
+});
+
+describe("periodLabel", () => {
+  // Intl puts narrow spaces around the dash and before AM/PM.
+  const label = (period: Parameters<typeof periodLabel>[0]) =>
+    periodLabel(period).replace(/\s/g, " ");
+  const picked = (from: string, to: string) =>
+    label(pickedDays(new Date(`${from}T00:00:00`), new Date(`${to}T00:00:00`)));
+
+  it("names picked dates without times", () => {
+    expect(picked("2026-10-25", "2026-11-06")).toBe("Oct 25 – Nov 6, 2026");
+    expect(picked("2025-12-30", "2026-01-02")).toBe("Dec 30, 2025 – Jan 2, 2026");
+    expect(picked("2026-11-06", "2026-11-06")).toBe("Nov 6, 2026");
+  });
+
+  it("keeps 12-hour times for a preset, which starts mid-day", () => {
+    const period = lastHours(24, new Date(2026, 11, 27, 22, 7));
+    expect(label(period)).toBe("Dec 26, 2026, 10:07 PM – Dec 27, 2026, 10:07 PM");
+    expect(period.until).toBeUndefined();
+  });
+});
+
+describe("dayKey", () => {
+  it("is the local calendar day, whatever the hour", () => {
+    expect(dayKey(new Date(2026, 0, 5))).toBe("2026-01-05");
+    expect(dayKey(new Date(2026, 0, 5, 23, 59))).toBe("2026-01-05");
   });
 });

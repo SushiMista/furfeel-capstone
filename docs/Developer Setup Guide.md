@@ -99,7 +99,10 @@ FURFEEL_DEVICE_KEY=<ask a teammate — the plaintext device ingest key>
 
 **Root `.env`** (only if you deploy Edge Functions) — copy from `.env.example`, add `SUPABASE_SERVICE_ROLE_KEY` (secret; Edge-Function env only, never in a client).
 
-## 4. Test accounts (shared dev data)
+## 4. Accounts
+**On the shared live project, use your own email.** Owners sign up in the mobile app. For a vet or admin account, ask an admin to add you under Admin → User Accounts → Add user. Never share a login, and never write a live password in this repository: it is public.
+
+**In a local database only**, `supabase/seed/seed.sql` makes these test logins. Never run that file on the live project.
 - Owner (mobile app): `owner@example.com` / `password123`
 - Vet (dashboard): `vet@example.com` / `password123`
 - Admin (dashboard → Admin module): `admin@example.com` / `password123`

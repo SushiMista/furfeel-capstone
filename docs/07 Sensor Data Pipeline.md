@@ -3,7 +3,7 @@ title: "Sensor Data Pipeline"
 type: data-pipeline
 project: FurFeel
 created: 2026-07-09
-updated: 2026-07-10
+updated: 2026-12-28
 tags: [furfeel, telemetry, data]
 ---
 
@@ -24,8 +24,8 @@ tags: [furfeel, telemetry, data]
 ## Sampling Intervals (provisional — validate on hardware)
 | Signal | Sensor | Sample rate | Sent to backend |
 |---|---|---|---|
-| Heart rate | MAX30102 | 1 Hz internal | aggregated every 10 s |
-| Respiratory rate | Flex sensor | 1 Hz internal | every 10 s |
+| Heart rate | MAX30102 | 100 Hz internal (the beat detector needs it) | average of the last 8 beats, every 10 s |
+| Respiratory rate | Flex sensor | about 15 Hz internal | from the time between breaths, every 10 s |
 | Motion / posture | MPU9250 | 20 Hz internal | summarized every 10 s |
 | Ambient temp | DHT22 | 0.1 Hz | every 10 s |
 

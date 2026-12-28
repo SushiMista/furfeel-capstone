@@ -22,7 +22,7 @@ Left sidebar: **Overview · Monitoring Board · Alerts · Reports · Vet Review 
 - Vet **account menu + settings** (theme, profile photo via `users.avatar_path`, sign out) so the dashboard is a real signed-in product too.
 - Columns: dog, device status (online dot), current stress pill, HR, RR, motion, last reading, open-alert count.
 - Live via Realtime. Filter: all / needs attention.
-- **Dog detail:** a status hero matching mobile Home (ADR-023), vital cards, a monthly stress calendar matching mobile with open alerts and the latest note beside it, then section tabs defaulting to live telemetry, ending with the dog's Messages conversation. Thresholds and Vet Review are no longer on this page: thresholds belong to the temporary rule-based model, and Messages replaced review (ADR-026). Also vitals trend chart (Tremor), stress classification timeline, a **14-day stress-mix chart** (same 100%-stacked composition as the owner app, via `stress_daily_summary`), open alerts, vet-notes panel, and a **Thresholds tab** (`ThresholdEditor`) letting clinic staff override this dog's classifier score cutoffs and per-variable tiers (heart rate, respiratory rate, motion, ambient heat), falling back to the clinic-wide default when left blank — see `08 AI Classification Pipeline` and [[09 Database Schema]] (`dog_baselines`).
+- **Dog detail:** a status hero matching mobile Home (ADR-023), vital cards, a monthly stress calendar matching mobile with open alerts and the latest note beside it, then section tabs defaulting to live telemetry, ending with the dog's Messages conversation. The **Vet review** tab holds confirm/override stress; Messages replaced the owner-media half of review (ADR-026). Thresholds are no longer on this page, because they belong to the temporary rule-based model. Also vitals trend chart (Tremor), stress classification timeline, a **14-day stress-mix chart** (same 100%-stacked composition as the owner app, via `stress_daily_summary`), open alerts, vet-notes panel, and a **Thresholds tab** (`ThresholdEditor`) letting clinic staff override this dog's classifier score cutoffs and per-variable tiers (heart rate, respiratory rate, motion, ambient heat), falling back to the clinic-wide default when left blank — see `08 AI Classification Pipeline` and [[09 Database Schema]] (`dog_baselines`).
 - **Overview page:** greets the vet, a **"Calm today" KPI**, and a **clinic-wide 14-day stress-mix** chart aggregated across the clinic's dogs.
 
 **Schema caveat:** ward/admission/intervention UI exists in dashboard source, but the later rollback migration drops `dogs.ward_location`, `dogs.admission_status`, and `clinical_interventions`. Keep this feature marked unresolved until a new forward migration restores or removes that contract.
@@ -30,9 +30,11 @@ Left sidebar: **Overview · Monitoring Board · Alerts · Reports · Vet Review 
 ### 2. Vet Review Module
 - Review biometrics + stress history + **owner-submitted media** (`media_submissions`): view, mark reviewed, annotate.
 - **Confirm/override stress**: a control letting a vet confirm or correct a classification. Writes a **ground-truth label** (see `stress_labels` in [[09 Database Schema]]) — this is the data that will train the future Random Forest. Highest-value new feature.
+  - It sits on the dog page's Vet review tab. No level is preselected, so a label is always the vet's own choice. The label keeps the reading that was newest when the vet picked a level, not one that arrived while they typed. With no current reading it saves without one.
 
 ### 3. Vet Reports Module (DSS)
 - Per-dog period summary: stress distribution, abnormal-pattern highlights, vitals trends.
+- The period is a preset (last 24 hours, 7 days or 30 days) or a first and last day picked on one calendar (shadcn's range picker, `components/ui/calendar.tsx`). Both days count in full, in the viewer's local time. Everything follows it: summary, stress mix, vitals, calendar, alerts, full record and PDF. Every reading in the period is counted: the API returns at most 1,000 rows per request, so the queries read page by page. The calendar underlines the days in the report. Long charts draw fewer points but keep every high and low; the numbers still use every reading.
 - Printable/exportable (PDF/print stylesheet).
 
 ### 4. Admin (as built) — full CRUD on Users, Clinics, Devices
@@ -49,15 +51,20 @@ Four tabs, offered to the `admin` role only as UX. RLS (`users_update_admin` / `
 
 Every delete in the UI routes through a shared confirmation dialog (`ConfirmDeleteDialog`) — the one Admin action that can't be undone doesn't fire on a single click.
 
+## Sign-in
+- **Forgot password?** emails a link through Supabase Auth. The link returns to the site root, which the live project's allow-list accepts, and the app opens `/reset-password` from there. A used or expired link never shows the form, even with someone else signed in on that computer.
+- Supabase's built-in email service only writes to members of the project's Supabase team. Vets get this email only when the project sends through its own mail account (Supabase → Authentication → SMTP settings). The live project has that turned on (2026-12-28).
+- The reset email's design is `supabase/templates/recovery.html`, in the same style as the OTP email. The phone app sends this email too. Supabase does not read the file: a change goes live when it is pasted into Authentication → Emails → Reset password. The live email has had this design since 2026-12-29.
+
 ## Additional as-built clinic modules
 - **Dogs / Dog Management:** clinic-scoped dog records, photos, clinic assignment, and admin-supported maintenance actions.
-- **Patient Intake:** creates/links a patient dog and device, then can seed realistic baseline telemetry through `seed_dog_biotelemetry` so charts are not empty during intake/demo.
+- **Patient Intake** (sidebar: Patient Admission): one short form. Only the dog's name and an owner are required; photo and breed are optional, sex, birthdate, weight and notes sit behind *More details*, and the collar defaults to *Pair later*. The clinic field shows for admins only; vets admit to their own clinic. It creates/links a patient dog and device, then can seed realistic baseline telemetry through `seed_dog_biotelemetry` so charts are not empty during intake/demo.
 - **Devices:** fleet management, one-device-per-dog assignment, status/battery/last-seen visibility, and deletion-request audit support.
 - **Teams:** clinic team/member view using user role + clinic scoping.
 - **Heatmap Analytics:** exploratory clinic analytics over stress patterns; still decision-support only.
 
 ## Alerts queue
-Triage list sorted by severity, with repeats of one alert for one dog collapsed into a row (acknowledging it covers the repeats) and plain wording matching mobile; acknowledge (sets `acknowledged_by`/`acknowledged_at`); device-offline + stress alerts. **Bulk-acknowledge** (2026-07-19): "Acknowledge all open (n)" flips every open alert in one guarded update (same open-status race guard + RLS as the per-card button).
+Triage list sorted by severity, with repeats of one alert for one dog collapsed into a row (acknowledging it covers the repeats) and plain wording matching mobile. Each row leads with the dog's photo, name and profile line (breed, sex, age, weight). The last-seen time reads on a 12-hour clock with its stored zone label; the stored message itself stays 24-hour because the mobile app parses it. Acknowledge (sets `acknowledged_by`/`acknowledged_at`); device-offline + stress alerts. **Bulk-acknowledge** (2026-07-19): "Acknowledge all open (n)" flips every open alert in one guarded update (same open-status race guard + RLS as the per-card button).
 
 ## Monitoring board filters (2026-07-19)
 Search by dog/breed plus **saved quick filters** — All / Needs attention / Offline devices / Moderate / High — persisted per browser (localStorage) like the grid↔table toggle.

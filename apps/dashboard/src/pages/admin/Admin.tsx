@@ -514,7 +514,7 @@ function HealthTab({
 
   const online = devices.filter((d) => d.status === "active").length;
 
-  const dogNames = useMemo(() => new Map(dogs.map((d) => [d.id, d.name])), [dogs]);
+  const dogsById = useMemo(() => new Map(dogs.map((d) => [d.id, d])), [dogs]);
 
   if (error)
     return (
@@ -597,7 +597,7 @@ function HealthTab({
               <AlertCard
                 key={alert.id}
                 alert={alert}
-                dogName={dogNames.get(alert.dog_id)}
+                dog={dogsById.get(alert.dog_id)}
                 onAcknowledge={async (a) => {
                   const userId = session?.user.id;
                   if (!userId) return;

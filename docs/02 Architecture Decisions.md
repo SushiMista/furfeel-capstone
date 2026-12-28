@@ -362,3 +362,38 @@ We dropped that foreign key and kept `dog_id` as a plain uuid, so readings stay 
 We chose this over soft-deleting dogs because an `archived_at` column would need a filter on every dog query in both clients and every policy. Readings for a deleted dog match no RLS policy, so clients can't see them.
 
 Derived and clinical records (classifications, labels, alerts, notes, baselines) are still deleted with the dog. Device purge and account deletion still remove telemetry and are not covered here.
+
+## ADR-028: Read Access Is Checked Once per Query
+Status: Accepted (2026-12-27, requested by project owner)
+
+Reading `telemetry_readings`, `stress_classifications` or `alerts` checked access on every row. For clinic staff that cost about 0.5 ms a row on the hosted database: half a second per 1,000 readings and 3.4 s for one dog's daily summary, so a long report could pass the 8 s statement timeout.
+
+Each of these tables now has one select policy, `dog_id in (select readable_dog_ids())`. The function lists every dog the signed-in person may read (owner, linked owner, clinic staff, admin), and a query works the list out once. The same 1,000 readings take 6 ms and the same summary 13 ms. The list covers linked owners, so their separate select policies were dropped.
+
+Who can see what did not change. We compared 13 kinds of user on a copy of the database, and every account on the live one, before and after. Readings of a deleted dog stay hidden (ADR-027) because the list is built from `dogs`.
+
+`is_dog_owner`, `is_clinic_member` and `readable_dog_ids` now state one rule between them, so a change to who can read a dog must be made in all three. The first two stay because other policies still use them, on tables small enough not to matter.
+
+To undo, restore the select policies from `20260710161247_initial_schema.sql` and `20261004172000_multi_owner_dog_registration.sql`.
+
+## ADR-029: The Collar Listens Longer Between Uploads
+Status: Accepted (2026-12-28, requested by project owner). Not yet tested on the real collar.
+
+The collar cannot read its sensors while it uploads, and an upload takes about 3 seconds. Sending every 2 seconds left it listening about a third of the time. Settings added in November also slowed the heart sensor to about 12 readings a second, and the beat detector expects about 100. In a simulation that code almost never showed a heart rate and showed 24 breaths a minute as 12.
+
+The collar now uploads every 10 seconds, the default in `docs/07`, and the heart sensor is back to 100 readings a second. Breathing rate comes from the time between breaths instead of a count, because breaths during an upload are missed. Longer gaps count for more, because movement adds false breaths and those only make gaps shorter.
+
+Apps get a reading about every 11 seconds instead of every 5. The rising-trend rule uses the last 3 readings, so it now covers about 30 seconds instead of 14.
+
+We did not move uploads to the background, which would let the sensors run all the time. It is a bigger change, and can follow if 10 seconds proves too slow.
+
+Movement still makes heart rate and breathing read high. In the simulation, a calm dog that moved 15% of the time was called mild in 8 to 10% of readings and moderate in about 1%. That needs checking on real dogs.
+
+## ADR-030: New Accounts Start Active, and Live Has No Test Logins
+Status: Accepted (2026-12-28, requested by project owner). Live.
+
+Live had an approval step from the unmerged `king-module` branch, added by hand. It marked every new account inactive until an admin reactivated it. No app version or access rule checked that mark, so it only mislabelled people, including new vets and admins. `20261228145613_new_accounts_start_active.sql` puts back the project's own sign-up function and clears the marks. Deactivate on the Admin page still works: it blocks sign-in and sets `deactivated_at`.
+
+Staff on live use their own email accounts. The shared admin and vet logins were deleted from live and now exist only in `supabase/seed/seed.sql`, for a local database.
+
+If `king-module` is merged later, leave out `20260916000000_account_activation_gate.sql`, or the marks come back.

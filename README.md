@@ -61,7 +61,7 @@ cd apps/mobile && flutter run -d chrome --web-port 5175 --dart-define-from-file=
 cd firmware/simulator && npm install && npm start -- --sweep                                      # live collar data
 ```
 
-Seed logins: owner `owner@example.com` · vet `vet@example.com` — both `password123`.
+Local test logins: owner `owner@example.com` · vet `vet@example.com` — both `password123`. They only exist in a local database filled with `supabase/seed/seed.sql`. Never run that file on the live project; there, ask an admin for an account under your own email.
 
 ## Testing
 
