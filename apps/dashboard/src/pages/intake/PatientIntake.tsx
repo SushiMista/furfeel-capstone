@@ -20,7 +20,6 @@ import {
   updateDog,
 } from "../../lib/adminQueries.ts";
 import { assignDogOwners, collarName, uploadDogPhoto } from "../../lib/queries.ts";
-import { seedInitialBiotelemetry } from "../../lib/biotelemetrySeeder.ts";
 import type { Clinic, Device, DogSex, User } from "../../../../../packages/shared/types/index.ts";
 
 const POPUP = "absolute inset-x-0 top-full z-10 mt-1 rounded-md border border-hairline bg-surface shadow-card";
@@ -205,7 +204,7 @@ export function PatientIntake() {
         }
       }
 
-      // 3. Pair the collar, registering it first if it is new, then seed its first readings
+      // 3. Pair the collar, registering it first if it is new
       if (collar) {
         const deviceId =
           collar === "new"
@@ -213,13 +212,6 @@ export function PatientIntake() {
             : collar;
         await updateDevice(supabase, deviceId, { dog_id: dog.id, status: "active" });
         toast("success", `Paired collar with ${dog.name}`);
-        await seedInitialBiotelemetry(supabase, {
-          dogId: dog.id,
-          deviceId,
-          baselineHr: 85,
-          baselineRr: 20,
-          count: 6,
-        });
       }
 
       toast(

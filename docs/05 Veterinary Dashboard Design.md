@@ -58,7 +58,7 @@ Every delete in the UI routes through a shared confirmation dialog (`ConfirmDele
 
 ## Additional as-built clinic modules
 - **Dogs / Dog Management:** clinic-scoped dog records, photos, clinic assignment, and admin-supported maintenance actions.
-- **Patient Intake** (sidebar: Patient Admission): one short form. Only the dog's name and an owner are required; photo and breed are optional, sex, birthdate, weight and notes sit behind *More details*, and the collar defaults to *Pair later*. The clinic field shows for admins only; vets admit to their own clinic. It creates/links a patient dog and device, then can seed realistic baseline telemetry through `seed_dog_biotelemetry` so charts are not empty during intake/demo.
+- **Patient Intake** (sidebar: Patient Admission): one short form. Only the dog's name and an owner are required; photo and breed are optional, sex, birthdate, weight and notes sit behind *More details*, and the collar defaults to *Pair later*. The clinic field shows for admins only; vets admit to their own clinic. It creates/links a patient dog and device. Charts stay empty until the collar sends its first reading (ADR-031).
 - **Devices:** fleet management, one-device-per-dog assignment, status/battery/last-seen visibility, and deletion-request audit support.
 - **Teams:** clinic team/member view using user role + clinic scoping.
 - **Heatmap Analytics:** exploratory clinic analytics over stress patterns; still decision-support only.

@@ -18,7 +18,6 @@ import {
   deleteDevice,
 } from "../../lib/adminQueries.ts";
 import { recordAuditLog, fetchPendingDeviceDeletionRequests } from "../../lib/auditLogger.ts";
-import { seedInitialBiotelemetry } from "../../lib/biotelemetrySeeder.ts";
 import { Card, CardContent, CardHeader } from "../../components/ui/card.tsx";
 import { Table, TBody, Td, Th, THead, Tr } from "../../components/ui/table.tsx";
 import { EmptyState } from "../../components/ui/empty-state.tsx";
@@ -222,7 +221,6 @@ export function Devices() {
 
     setSaving(true);
     try {
-      const prevDogId = editingDevice.dog_id;
       const targetDogId = editDogId || null;
 
       await updateDevice(supabase, editingDevice.id, {
@@ -231,39 +229,6 @@ export function Devices() {
         firmware_version: editFirmware.trim() || null,
         dog_id: targetDogId,
       });
-
-      // Only a real reassignment touches readings. Renaming a collar or changing
-      // its status must never clear or seed a dog's telemetry.
-      const reassigned = targetDogId !== prevDogId;
-
-      // Handle biotelemetry placeholder logic upon device reassignment
-      if (!reassigned) {
-        // Nothing to do.
-      } else if (editingDevice.device_code === "FURFEEL-DEV-0002") {
-        // If previous dog was un-paired from real hardware, seed biotelemetry if they have a simulated collar assigned
-        if (prevDogId && prevDogId !== targetDogId) {
-          const { data: prevCollar } = await supabase
-            .from("devices")
-            .select("id, device_code")
-            .eq("dog_id", prevDogId)
-            .maybeSingle();
-
-          if (prevCollar && prevCollar.device_code !== "FURFEEL-DEV-0002") {
-            await seedInitialBiotelemetry(supabase, {
-              dogId: prevDogId,
-              deviceId: prevCollar.id,
-              count: 6,
-            });
-          }
-        }
-      } else if (targetDogId) {
-        // Seeding for simulated / non-hardware collars
-        await seedInitialBiotelemetry(supabase, {
-          dogId: targetDogId,
-          deviceId: editingDevice.id,
-          count: 6,
-        });
-      }
 
       const assignedDog = dogs.find((d) => d.id === targetDogId);
       setDevices((prev) =>

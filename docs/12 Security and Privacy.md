@@ -21,6 +21,7 @@ tags: [furfeel, security, privacy]
 - Password hashing.
 - Role-based access.
 - **Functions that run with full rights** (`security definer`) check the caller themselves. Revoke `execute` from `public` and `anon`, and compare roles with `is distinct from`, never `!=`: someone who is not signed in has a NULL role, and `!=` lets NULL through.
+- **Only a collar adds readings, stress results, battery and last seen** (ADR-031). `telemetry-intake` saves them with the service role after checking the collar's key. No access rule lets an app do it.
 - Authenticated API requests.
 - HTTPS for data transfer.
 - Input validation.
@@ -42,7 +43,7 @@ tags: [furfeel, security, privacy]
 - [ ] Should telemetry ingest be blocked server-side for un-consented owners?
 
 ## Security test evidence (2026-07-19)
-- **Static RLS audit** (`services/edge/rls_audit/policy_audit.test.ts`, runs in plain CI): RLS enabled on all 16 tables, every table has policies (readable policy matrix in the output), no policy targets `anon`, storage buckets private, `ingest_key_hash` never client-granted.
+- **Static RLS audit** (`services/edge/rls_audit/policy_audit.test.ts`, runs in plain CI): RLS enabled on all 16 tables, every table has policies (readable policy matrix in the output), no policy targets `anon`, storage buckets private, `ingest_key_hash` never client-granted, only a collar writes readings and results.
 - **Live cross-tenant proof** (`rls_live.test.ts`, opt-in with `RLS_LIVE=1` + keys): throwaway users/clinics/dogs verify owner/clinic/anon isolation, owners can't write `vet_notes`/`stress_labels`, consents are own-row append-only, and media storage follows owner-or-clinic access. Cleans up after itself.
 - **Devices column-grant CI guard** (`apps/dashboard/tests/devicesGrant.test.ts`): client column lists must be covered by the migrations' column-level grants; `select('*')` on devices is banned.
 - **Offline consent cache:** the app caches only a **server-confirmed** acceptance of the current policy version so an offline cold start can show cached data; unconfirmed users still hit the gate offline.

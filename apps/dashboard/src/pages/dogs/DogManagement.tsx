@@ -26,7 +26,6 @@ import {
   updateDog,
   updateDevice,
 } from "../../lib/adminQueries.ts";
-import { seedInitialBiotelemetry } from "../../lib/biotelemetrySeeder.ts";
 import { StressLevelBadge } from "../../components/StressLevelBadge.tsx";
 import type { User as AppUser, DogSex, StressLevel } from "../../../../../packages/shared/types/index.ts";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../components/ui/card.tsx";
@@ -305,15 +304,6 @@ export function DogManagement() {
           dog_id: targetDogId,
           status: "active",
         });
-
-        const selectedDev = availableDevices.find((d) => d.id === selectedCollarId);
-        if (selectedDev?.device_code !== "FURFEEL-DEV-0002") {
-          await seedInitialBiotelemetry(supabase, {
-            dogId: targetDogId,
-            deviceId: selectedCollarId,
-            count: 6,
-          });
-        }
 
         // Optimistic device list update
         setDevices((prev) =>

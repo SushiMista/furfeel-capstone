@@ -140,13 +140,15 @@ Two check constraints enforce "null-safe strictly increasing" ordering per rule:
 | created_at | timestamptz | not null, default now() |
 
 > **`devices` uses COLUMN-level select grants**, not table-wide (table select was revoked so `ingest_key_hash` is never client-readable). **Any new client-readable column must be added to that grant list**, or every client query naming it fails with a permission error. This bit us once: `battery_percent` was missing from the grant and Home couldn't load (fixed in `20260718090000_grant_devices_battery_select`). Currently granted to `authenticated`: `id, dog_id, device_code, status, last_seen_at, firmware_version, created_at, battery_percent`.
+>
+> **Writes are column-level too (ADR-031).** Apps may insert and update only `device_code, display_name, dog_id, status, firmware_version`. A new column that an app should write needs adding to that list.
 
 Only one device may be assigned to a dog at a time (`idx_devices_unique_dog_id` where `dog_id is not null`). Older automatic dummy-device pairing was removed; explicit pairing goes through `pair_device`.
 
 ### telemetry_readings
 High-volume table. Index on `(dog_id, captured_at desc)` and `(device_id, captured_at desc)`.
 
-> **Raw telemetry outlives its dog (ADR-027).** `dog_id` has no foreign key, so deleting a dog leaves its readings in place; the insert policy checks that the dog exists instead.
+> **Raw telemetry outlives its dog (ADR-027).** `dog_id` has no foreign key, so deleting a dog leaves its readings in place. Only `telemetry-intake` (service role) inserts, for the dog the collar is paired with (ADR-031).
 
 | column | type | constraints |
 |---|---|---|
@@ -254,9 +256,6 @@ SECURITY INVOKER aggregation functions for owner Trends and reports. They summar
 
 ### clinic_stress_daily_summary — RPC
 SECURITY INVOKER clinic-wide daily stress mix for the dashboard Overview. This replaced client-side fan-out over each dog and avoids the PostgREST row cap/statement-timeout problem.
-
-### seed_dog_biotelemetry — RPC
-Clinic-staff/admin helper used by patient intake and demo workflows to create a short calm baseline series for a newly created dog/device. It inserts telemetry/classifications and updates the device battery/last-seen fields.
 
 ### vet_notes
 | column | type | constraints |

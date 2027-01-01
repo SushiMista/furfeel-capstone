@@ -41,7 +41,6 @@ Called via `supabase.rpc(...)`; each runs under the caller's RLS or is `security
 - `set_dog_photo(dog_id, photo_path)` — sets a dog's profile photo (SECURITY DEFINER; owner-or-clinic check) so `dogs` UPDATE stays locked down.
 - `pair_device(device_code, dog_id)` / `unpair_device(dog_id)` — device pairing without granting broad `devices` UPDATE.
 - `dog_wellness_score(dog_id, day)` — optional 0–100 daily wellness score (calm-time %, activity/rest, alerts); SECURITY INVOKER, provisional/engineering (not clinical).
-- `seed_dog_biotelemetry(dog_id, device_id, count, baseline_hr, baseline_rr)` — clinic-staff/admin seeding helper for new patient intake/demo vitals.
 
 ### Devices
 - `POST /devices/register` → body `{ device_code, dog_id }`; returns `{ id, device_code, ingest_key }` (ingest_key shown once, stored hashed).

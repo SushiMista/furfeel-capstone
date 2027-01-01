@@ -15,13 +15,11 @@ import {
   updateDog,
 } from "../src/lib/adminQueries.ts";
 import * as queries from "../src/lib/queries.ts";
-import { seedInitialBiotelemetry } from "../src/lib/biotelemetrySeeder.ts";
 import { useCurrentRole } from "../src/lib/useCurrentRole.ts";
 import type { Clinic, Device, Dog, User } from "../../../packages/shared/types/index.ts";
 
 vi.mock("../src/lib/supabaseClient.ts", () => ({ supabase: {} }));
 vi.mock("../src/lib/useCurrentRole.ts", () => ({ useCurrentRole: vi.fn() }));
-vi.mock("../src/lib/biotelemetrySeeder.ts", () => ({ seedInitialBiotelemetry: vi.fn() }));
 vi.mock("../src/lib/adminQueries.ts", () => ({
   createDog: vi.fn(),
   fetchAllDevices: vi.fn(),
@@ -123,13 +121,13 @@ describe("Patient Admission", () => {
       clinic_id: "clinic-2",
     }]]);
     expect(callsTo(queries.assignDogOwners)).toEqual([[{}, "dog-1", ["ana"]]]);
-    for (const untouched of [queries.uploadDogPhoto, registerDevice, updateDevice, seedInitialBiotelemetry]) {
+    for (const untouched of [queries.uploadDogPhoto, registerDevice, updateDevice]) {
       expect(untouched).not.toHaveBeenCalled();
     }
     expect(screen.getByText("Patient Biscuit successfully admitted!")).toBeInTheDocument();
   });
 
-  it("pairs an unassigned collar and seeds its first readings", async () => {
+  it("pairs an unassigned collar", async () => {
     const u = await openForm();
     const collar = screen.getByRole("combobox", { name: "Collar" });
     expect([...collar.querySelectorAll("option")].map((o) => o.textContent)).toEqual([
@@ -146,9 +144,6 @@ describe("Patient Admission", () => {
     expect(await screen.findByText("Dog page")).toBeInTheDocument();
     expect(registerDevice).not.toHaveBeenCalled();
     expect(callsTo(updateDevice)).toEqual([[{}, "dev-1", { dog_id: "dog-1", status: "active" }]]);
-    expect(callsTo(seedInitialBiotelemetry)).toEqual([
-      [{}, { dogId: "dog-1", deviceId: "dev-1", baselineHr: 85, baselineRr: 20, count: 6 }],
-    ]);
   });
 
   it("will not submit a new collar without a code, then registers and pairs it", async () => {
@@ -167,7 +162,6 @@ describe("Patient Admission", () => {
     expect(await screen.findByText("Dog page")).toBeInTheDocument();
     expect(callsTo(registerDevice)).toEqual([[{}, "FF-DEV-009", "0.1.0"]]);
     expect(callsTo(updateDevice)).toEqual([[{}, "dev-new", { dog_id: "dog-1", status: "active" }]]);
-    expect(callsTo(seedInitialBiotelemetry)).toEqual([[{}, expect.objectContaining({ deviceId: "dev-new" })]]);
   });
 
   it("passes the optional details and photo through, in order, and survives a failed photo upload", async () => {
@@ -197,7 +191,7 @@ describe("Patient Admission", () => {
       notes: "Post-op",
     });
     expect(callsTo(queries.uploadDogPhoto)).toEqual([[{}, "dog-1", photo]]);
-    const order = [createDog, queries.assignDogOwners, queries.uploadDogPhoto, registerDevice, updateDevice, seedInitialBiotelemetry]
+    const order = [createDog, queries.assignDogOwners, queries.uploadDogPhoto, registerDevice, updateDevice]
       .map((step) => vi.mocked(step).mock.invocationCallOrder[0]);
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });

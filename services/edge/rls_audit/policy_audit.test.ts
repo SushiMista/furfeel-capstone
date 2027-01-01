@@ -140,3 +140,21 @@ Deno.test("RLS audit: reading tables check access once per query", () => {
     assert(body.includes("(select public.readable_dog_ids())"), `${key} checks access row by row`);
   }
 });
+
+// ADR-031: anything else that writes these can only be making them up.
+Deno.test("RLS audit: only a collar writes readings, results, battery and last seen", () => {
+  const writers = new Set<string>();
+  for (const [, verb, name, table, body] of activeSql.matchAll(
+    /(create|drop)\s+policy\s+(?:if\s+exists\s+)?(\w+)\s+on\s+(?:public\.)?(telemetry_readings|stress_classifications)\b([^;]*);/gi,
+  )) {
+    if (verb.toLowerCase() === "drop") writers.delete(`${table}.${name}`);
+    else if (!/for\s+select/i.test(body)) writers.add(`${table}.${name}`);
+  }
+  assertEquals([...writers], [], "readings and results are saved by telemetry-intake only");
+
+  const grants = [...activeSql.matchAll(/(?:insert|update)\s*\(([^)]+)\)(?=[^;]*\bon\s+(?:public\.)?devices\s+to\b)/gi)];
+  assertEquals(grants.length, 2, "devices needs one insert and one update column list");
+  for (const [, columns] of grants) {
+    assert(!/battery_percent|last_seen_at|ingest_key_hash/.test(columns), `apps can write: ${columns}`);
+  }
+});

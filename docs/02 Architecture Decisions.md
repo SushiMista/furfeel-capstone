@@ -397,3 +397,15 @@ Live had an approval step from the unmerged `king-module` branch, added by hand.
 Staff on live use their own email accounts. The shared admin and vet logins were deleted from live and now exist only in `supabase/seed/seed.sql`, for a local database.
 
 If `king-module` is merged later, leave out `20260916000000_account_activation_gate.sql`, or the marks come back.
+
+
+## ADR-031: Readings and Results Come Only From a Collar
+Status: Accepted (2026-12-29, requested by project owner). Not on live yet.
+
+Pairing a collar on the dashboard saved six made-up readings, each with a "calm" result, and set the collar to 95% battery and seen just now, so charts were not empty in a demo. On screen they looked real. On a test database they raised one dog's wellness score from 30 to 45 and gave a dog with no data a score of 88.
+
+The dashboard no longer makes readings: a dog whose collar has sent nothing shows "No readings yet". `20261229000000_readings_come_from_collars_only.sql` removes `seed_dog_biotelemetry` and the two policies that let clinic staff insert readings and results, and stops apps from writing a collar's `battery_percent`, `last_seen_at` and `ingest_key_hash`. `telemetry-intake` writes these with the service role, so collars and `firmware/simulator` work as before.
+
+The made-up results already saved are deleted. The readings are kept, because raw telemetry is never deleted (ADR-003), but under dog `00000000-0000-0000-0000-000000000000`, so no person, summary or later classification uses them. They still say `"simulated": true` in `raw_payload`: skip those rows in any export taken straight from the table.
+
+For a demo without a collar, run the simulator against a local database.
